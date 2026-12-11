@@ -146,7 +146,7 @@ namespace GameHelper.RemoteObjects
 
         private void ScanForFilesParallel(SafeMemoryHandle reader, LoadedFilesRootObject filesRootObj)
         {
-            var filesPtr = reader.ReadStdBucket<FilesPointerStructure>(filesRootObj.LoadedFiles);
+            var filesPtr = reader.ReadStdVector<FilesPointerStructure>(filesRootObj.LoadedFiles);
             Parallel.ForEach(filesPtr, fileNode =>
             {
                 this.AddFileIfLoadedInCurrentArea(reader, fileNode.FilesPointer);

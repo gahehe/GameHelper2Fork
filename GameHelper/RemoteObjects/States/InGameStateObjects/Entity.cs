@@ -9,6 +9,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
     using System.Linq;
+    using System.Runtime.InteropServices;
     using Components;
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteEnums.Entity;
@@ -353,13 +354,14 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     return false;
                 }
 
-                if (lookupPtr.ComponentsNameAndIndex.Capacity > MaxComponentsInAnEntity)
+                var componentNames = lookupPtr.ComponentsNameAndIndex;
+                var componentCount = componentNames.TotalElements(Marshal.SizeOf<ComponentNameAndIndexStruct>());
+                if (componentCount < 0 || componentCount > MaxComponentsInAnEntity)
                 {
                     return false;
                 }
 
-                var namesAndIndexes = reader.ReadStdBucket<ComponentNameAndIndexStruct>(
-                    lookupPtr.ComponentsNameAndIndex);
+                var namesAndIndexes = reader.ReadStdVector<ComponentNameAndIndexStruct>(componentNames);
                 var entityComponent = reader.ReadStdVector<IntPtr>(idata.ComponentListPtr);
 
                 for (var i = 0; i < namesAndIndexes.Length; i++)

@@ -35,17 +35,19 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class ImportantUiElements : RemoteObjectBase
     {
-        private static readonly int[] WorldMapPanelChildPath = { 22, 0 };
+        private static readonly int[] WorldMapPanelChildPath = { 23, 0 };
+        private static readonly int[] ControllerWorldMapPanelChildPath = { 22, 0 };
         private static readonly int[] LargeMapViewportChildPath = { 6, 0 };
         private static readonly int[] MiniMapViewportChildPath = { 6, 1 };
-        private static readonly int[] PassiveSkillTreeNodesChildPath = { 24, 2 };
-        private static readonly int[] Act1PanelChildPath = { 22, 0, 0 };
-        private static readonly int[] Act2PanelChildPath = { 22, 0, 1 };
-        private static readonly int[] Act3PanelChildPath = { 22, 0, 2 };
-        private static readonly int[] Act4PanelChildPath = { 22, 0, 3 };
-        private static readonly int[] InterludePanelChildPath = { 22, 0, 5 };
-        private static readonly int[] AtlasPanelChildPath = { 22, 0, 6 };
-        private static readonly int[] AtlasSkillsPanelChildPath = { 25, 0 };
+        private static readonly int[] PassiveSkillTreeNodesChildPath = { 25, 2 };
+        private static readonly int[] Act1PanelChildPath = { 0 };
+        private static readonly int[] Act2PanelChildPath = { 1 };
+        private static readonly int[] Act3PanelChildPath = { 2 };
+        private static readonly int[] Act4PanelChildPath = { 3 };
+        private static readonly int[] InterludePanelChildPath = { 5 };
+        private static readonly int[] AtlasPanelChildPath = { 6 };
+        private static readonly int[] AtlasSkillsPanelChildPath = { 26, 0 };
+        private static readonly int[] ControllerAtlasSkillsPanelChildPath = { 25, 0 };
         private static readonly int[] CurrencyExchangePanelChildPath = { 114, 20, 6, 1 };
         private static readonly int[] GemcuttingPanelChildPath = { 53, 3 };
         private static readonly int[] SupportGemcuttingPanelChildPath = { 54, 3 };
@@ -121,7 +123,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Passive skill tree node Parent UI element.
-        ///     GameUi -> child 24 -> child 2.
+        ///     GameUi -> child 25 -> child 2.
         /// </summary>
         private UiElementBase passiveskilltreenodes;
 
@@ -517,7 +519,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 this.UpdateWorldMapPanelAddresses();
                 this.LeftPanel.Address = ValidUiElementOrZero(data1.LeftPanelPtr);
                 this.RightPanel.Address = ValidUiElementOrZero(data1.RightPanelPtr);
-                this.ChatParent.Address = data1.ChatParentPtr;
+                this.ChatParent.Address = ValidUiElementOrZero(data1.ChatParentPtr);
                 this.passiveskilltreenodes.Address = ResolveChildAddress(this.Address, PassiveSkillTreeNodesChildPath);
                 this.updatePassiveSkillTreeData();
                 {
@@ -543,14 +545,18 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         private void UpdateWorldMapPanelAddresses()
         {
-            this.WorldMapPanel.Address = ResolveChildAddress(this.Address, WorldMapPanelChildPath);
-            this.Act1.Address = ResolveChildAddress(this.Address, Act1PanelChildPath);
-            this.Act2.Address = ResolveChildAddress(this.Address, Act2PanelChildPath);
-            this.Act3.Address = ResolveChildAddress(this.Address, Act3PanelChildPath);
-            this.Act4.Address = ResolveChildAddress(this.Address, Act4PanelChildPath);
-            this.Interlude.Address = ResolveChildAddress(this.Address, InterludePanelChildPath);
-            this.Atlas.Address = ResolveChildAddress(this.Address, AtlasPanelChildPath);
-            this.AtlasSkillsPanel.Address = ResolveChildAddress(this.Address, AtlasSkillsPanelChildPath);
+            var controllerMode = Core.GHSettings.EnableControllerMode;
+            var worldMapAddress = ResolveChildAddress(this.Address,
+                controllerMode ? ControllerWorldMapPanelChildPath : WorldMapPanelChildPath);
+            this.WorldMapPanel.Address = worldMapAddress;
+            this.Act1.Address = ResolveChildAddress(worldMapAddress, Act1PanelChildPath);
+            this.Act2.Address = ResolveChildAddress(worldMapAddress, Act2PanelChildPath);
+            this.Act3.Address = ResolveChildAddress(worldMapAddress, Act3PanelChildPath);
+            this.Act4.Address = ResolveChildAddress(worldMapAddress, Act4PanelChildPath);
+            this.Interlude.Address = ResolveChildAddress(worldMapAddress, InterludePanelChildPath);
+            this.Atlas.Address = ResolveChildAddress(worldMapAddress, AtlasPanelChildPath);
+            this.AtlasSkillsPanel.Address = ResolveChildAddress(this.Address,
+                controllerMode ? ControllerAtlasSkillsPanelChildPath : AtlasSkillsPanelChildPath);
             this.TempleConsole.Address = ResolveChildAddress(this.Address, TempleConsoleChildPath);
         }
 
