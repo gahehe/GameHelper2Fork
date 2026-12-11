@@ -87,8 +87,8 @@ namespace GameHelper.RemoteObjects.States
                 : data.UiRootStructPtr;
 
             var uiRootStruct = reader.ReadMemory<UiRootStruct>(uiManagerPtr);
-            this.uiRootAddress = uiRootStruct.UiRootPtr;
-            this.GameUi.Address = uiManagerPtr;
+            this.uiRootAddress = uiRootStruct.GameUiPtr == uiManagerPtr ? uiRootStruct.UiRootPtr : IntPtr.Zero;
+            this.GameUi.Address = this.uiRootAddress != IntPtr.Zero ? uiManagerPtr : IntPtr.Zero;
 
             this.MouseOverEntity.Address = this.ReadMouseOverEntityAddress(reader, data.MouseOverHostPtr);
         }
