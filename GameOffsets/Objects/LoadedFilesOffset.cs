@@ -16,7 +16,6 @@ namespace GameOffsets.Objects
     {
         public IntPtr Useless0;
         public IntPtr FilesPointer;
-        public IntPtr Useless1;
     }
 
     [StructLayout(LayoutKind.Explicit, Pack = 1)]

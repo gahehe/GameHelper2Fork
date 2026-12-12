@@ -9,9 +9,9 @@ namespace GameOffsets.Objects.States.InGameState
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct ImportantUiElementsOffsets
     {
-        [FieldOffset(0x640)] public IntPtr ChatParentPtr;
-        [FieldOffset(0x6D0)] public IntPtr LeftPanelPtr;
-        [FieldOffset(0x6D8)] public IntPtr RightPanelPtr;
+        [FieldOffset(0x668)] public IntPtr ChatParentPtr;
+        [FieldOffset(0x700)] public IntPtr LeftPanelPtr;
+        [FieldOffset(0x708)] public IntPtr RightPanelPtr;
         [FieldOffset(0x730)] public IntPtr PassiveSkillTreePanel;
         [FieldOffset(0x7C0)] public IntPtr MapParentPtr;
         [FieldOffset(0x988)] public IntPtr WorldMapPanelPtr;

@@ -19,12 +19,10 @@
     public struct StdBucket
     {
         public StdVector Data; // ComponentArrayStructure
-        public IntPtr UnknownPtr; // todo: figure out what this pointer store
+        public StdVector Buckets;
         public int Capacity; // actually, it's Capacity number - 1. // given that the Data is StdVector, we don't need this
-        public int PAD_0x24; // byte + padd
-        public int Unknown1;
-        public int PAD_0x2C;
-        public int Unknown2;
-        public int Unknown3;
+        public int PAD_0x34;
+        public float MaxLoadFactor;
+        public int PAD_0x3C;
     }
 }

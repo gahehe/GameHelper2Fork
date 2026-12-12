@@ -35,23 +35,24 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class ImportantUiElements : RemoteObjectBase
     {
-        private static readonly int[] WorldMapPanelChildPath = { 22, 0 };
+        private static readonly int[] WorldMapPanelChildPath = { 23, 0 };
         private static readonly int[] LargeMapViewportChildPath = { 6, 0 };
         private static readonly int[] MiniMapViewportChildPath = { 6, 1 };
-        private static readonly int[] PassiveSkillTreeNodesChildPath = { 24, 2 };
-        private static readonly int[] Act1PanelChildPath = { 22, 0, 0 };
-        private static readonly int[] Act2PanelChildPath = { 22, 0, 1 };
-        private static readonly int[] Act3PanelChildPath = { 22, 0, 2 };
-        private static readonly int[] Act4PanelChildPath = { 22, 0, 3 };
-        private static readonly int[] InterludePanelChildPath = { 22, 0, 5 };
-        private static readonly int[] AtlasPanelChildPath = { 22, 0, 6 };
-        private static readonly int[] AtlasSkillsPanelChildPath = { 25, 0 };
-        private static readonly int[] CurrencyExchangePanelChildPath = { 114, 20, 6, 1 };
-        private static readonly int[] GemcuttingPanelChildPath = { 53, 3 };
-        private static readonly int[] SupportGemcuttingPanelChildPath = { 54, 3 };
+        private static readonly int[] PassiveSkillTreeNodesChildPath = { 25, 2 };
+        private static readonly int[] Act1PanelChildPath = { 23, 0, 0 };
+        private static readonly int[] Act2PanelChildPath = { 23, 0, 1 };
+        private static readonly int[] Act3PanelChildPath = { 23, 0, 2 };
+        private static readonly int[] Act4PanelChildPath = { 23, 0, 3 };
+        private static readonly int[] Act5PanelChildPath = { 23, 0, 4 };
+        private static readonly int[] Act6PanelChildPath = { 23, 0, 5 };
+        private static readonly int[] AtlasPanelChildPath = { 23, 0, 7 };
+        private static readonly int[] AtlasSkillsPanelChildPath = { 26, 0 };
+        private static readonly int[] CurrencyExchangePanelChildPath = { 125 };
+        private static readonly int[] GemcuttingPanelChildPath = { 57, 3 };
+        private static readonly int[] SupportGemcuttingPanelChildPath = { 58, 3 };
         private static readonly int[] LeftPanelCoopPath = { 22 };
         private static readonly int[] RightPanelCoopPath = { 23 };
-        private static readonly int[] TempleConsoleChildPath = { 64, 0 };
+        private static readonly int[] TempleConsoleChildPath = { 68, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
         private const int AtlasNodeBiomeIdOffset = 0x2BE;
         private const int AtlasNodeStatusByteOffset = 0x2BF;
@@ -121,13 +122,13 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Passive skill tree node Parent UI element.
-        ///     GameUi -> child 24 -> child 2.
+        ///     GameUi -> child 25 -> child 2.
         /// </summary>
         private UiElementBase passiveskilltreenodes;
 
         /// <summary>
         ///     Sekhemas Trial Map panel.
-        ///     UiRoot MainChild -> child 1 -> child 84 -> child 0
+        ///     UiRoot MainChild -> child 1 -> child 90 -> child 0
         /// </summary>
         private UiElementBase sekhemasTrialMapPanel;
 
@@ -153,7 +154,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Act2 = new(IntPtr.Zero, this.rootCache);
             this.Act3 = new(IntPtr.Zero, this.rootCache);
             this.Act4 = new(IntPtr.Zero, this.rootCache);
-            this.Interlude = new(IntPtr.Zero, this.rootCache);
+            this.Act5 = new(IntPtr.Zero, this.rootCache);
+            this.Act6 = new(IntPtr.Zero, this.rootCache);
             this.Atlas = new(IntPtr.Zero, this.rootCache);
             this.AtlasSkillsPanel = new(IntPtr.Zero, this.rootCache);
             this.TempleConsole = new(IntPtr.Zero, this.rootCache);
@@ -186,57 +188,63 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     It is only <see cref="UiElementBase.IsVisible" /> while that screen is open
         ///     (opened by interacting with a checkpoint). The in-area LargeMap stays visible
         ///     underneath it, so consumers gate on this to tell the two apart.
-        ///     GameUi -> child 22 -> child 0.
+        ///     GameUi -> child 23 -> child 0.
         /// </summary>
         public UiElementBase WorldMapPanel { get; }
 
         /// <summary>
         ///     Gets the Act 1 tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 22 -> child 0 -> child 0.
+        ///     GameUi -> child 23 -> child 0 -> child 0.
         /// </summary>
         public UiElementBase Act1 { get; }
 
         /// <summary>
         ///     Gets the Act 2 tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 22 -> child 0 -> child 1.
+        ///     GameUi -> child 23 -> child 0 -> child 1.
         /// </summary>
         public UiElementBase Act2 { get; }
 
         /// <summary>
         ///     Gets the Act 3 tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 22 -> child 0 -> child 2.
+        ///     GameUi -> child 23 -> child 0 -> child 2.
         /// </summary>
         public UiElementBase Act3 { get; }
 
         /// <summary>
         ///     Gets the Act 4 tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 22 -> child 0 -> child 3.
+        ///     GameUi -> child 23 -> child 0 -> child 3.
         /// </summary>
         public UiElementBase Act4 { get; }
 
         /// <summary>
-        ///     Gets the Interlude tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 22 -> child 0 -> child 5.
+        ///     Gets the Act 5 tab under the checkpoint / world-travel map panel.
+        ///     GameUi -> child 23 -> child 0 -> child 4.
         /// </summary>
-        public UiElementBase Interlude { get; }
+        public UiElementBase Act5 { get; }
+
+        /// <summary>
+        ///     Gets the Act 6 tab under the checkpoint / world-travel map panel.
+        ///     GameUi -> child 23 -> child 0 -> child 5.
+        /// </summary>
+        public UiElementBase Act6 { get; }
 
         /// <summary>
         ///     Gets the Atlas tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 22 -> child 0 -> child 6.
+        ///     GameUi -> child 23 -> child 0 -> child 7.
         /// </summary>
         public UiElementBase Atlas { get; }
 
         /// <summary>
         ///     Gets the Atlas Skills panel UiElement.
         ///     It is only <see cref="UiElementBase.IsVisible" /> while that panel is open.
-        ///     GameUi -> child 25 -> child 0 (child 25 itself is always visible).
+        ///     GameUi -> child 26 -> child 0.
         /// </summary>
         public UiElementBase AtlasSkillsPanel { get; }
 
         /// <summary>
         ///     Gets the Temple Console panel UiElement.
         ///     It is only <see cref="UiElementBase.IsVisible" /> while that panel is open.
-        ///     GameUi -> child 64 -> child 0.
+        ///     GameUi -> child 68 -> child 0.
         /// </summary>
         public UiElementBase TempleConsole { get; }
 
@@ -259,7 +267,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the currently-open left-side panel UiElement (character, skills, etc.).
         ///     It is only <see cref="UiElementBase.IsVisible" /> while such a panel is open;
         ///     the backing pointer is null when no left panel is open.
-        ///     UiRoot manager -> 0x6D8.
+        ///     UiRoot manager -> 0x700.
         /// </summary>
         public UiElementBase LeftPanel { get; }
 
@@ -267,26 +275,26 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets the currently-open right-side panel UiElement (inventory, vendor/shop, stash, etc.).
         ///     It is only <see cref="UiElementBase.IsVisible" /> while such a panel is open;
         ///     the backing pointer is null when no right panel is open.
-        ///     UiRoot manager -> 0x6E0.
+        ///     UiRoot manager -> 0x708.
         /// </summary>
         public UiElementBase RightPanel { get; }
 
         /// <summary>
-        ///     Gets the Currency Exchange item-list panel.
+        ///     Gets the Currency Exchange window.
         ///     Its visibility reliably indicates that the Currency Exchange screen is open.
-        ///     GameUi -> child 114 -> 20 -> 6 -> 1.
+        ///     GameUi -> child 125.
         /// </summary>
         public UiElementBase CurrencyExchangePanel { get; }
 
         /// <summary>
         ///     Gets the Gemcutting panel visibility gate.
-        ///     GameUi -> child 53 -> child 3. Child 53 itself remains visible while the panel is closed.
+        ///     GameUi -> child 57 -> child 3.
         /// </summary>
         public UiElementBase GemcuttingPanel { get; }
 
         /// <summary>
         ///     Gets the Support Gemcutting panel visibility gate.
-        ///     GameUi -> child 54 -> child 3. Child 54 itself remains visible while the panel is closed.
+        ///     GameUi -> child 58 -> child 3.
         /// </summary>
         public UiElementBase SupportGemcuttingPanel { get; }
 
@@ -309,7 +317,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Gets a value indicating whether the passive skill tree is currently open.
-        ///     Gated on the effective visibility of the tree's node container (GameUi -> child 24 -> child 2),
+        ///     Gated on the effective visibility of the tree's node container (GameUi -> child 25 -> child 2),
         ///     not on <see cref="SkillTreeNodesUiElements" />: in v0.5.x the per-node SkillInfo pointer
         ///     reads null so that list never populates, but the container's visibility bit is reliable.
         /// </summary>
@@ -318,7 +326,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         /// <summary>
         ///     Gets the Sekhemas Trial Map panel UiElement.
         ///     Visible only during Trial of the Sekhemas.
-        ///     UiRoot MainChild -> child 1 -> child 84 -> child 0.
+        ///     UiRoot MainChild -> child 1 -> child 90 -> child 0.
         /// </summary>
         public UiElementBase SekhemasTrialMapPanel => this.sekhemasTrialMapPanel;
 
@@ -330,7 +338,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
 
         /// <summary>
         ///     Gets the skill tree nodes UI Elements.
-        ///     GameUi -> child 24 -> child 2 -> all children.
+        ///     GameUi -> child 25 -> child 2 -> all children.
         /// </summary>
         public List<SkillTreeNodeUiElement> SkillTreeNodesUiElements { get; }
 
@@ -471,7 +479,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Act2.Address = IntPtr.Zero;
             this.Act3.Address = IntPtr.Zero;
             this.Act4.Address = IntPtr.Zero;
-            this.Interlude.Address = IntPtr.Zero;
+            this.Act5.Address = IntPtr.Zero;
+            this.Act6.Address = IntPtr.Zero;
             this.Atlas.Address = IntPtr.Zero;
             this.AtlasSkillsPanel.Address = IntPtr.Zero;
             this.TempleConsole.Address = IntPtr.Zero;
@@ -522,7 +531,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 this.updatePassiveSkillTreeData();
                 {
                     var mgrOff = reader.ReadMemory<UiElementBaseOffset>(this.Address);
-                    var parentAddr = reader.ReadMemory<IntPtr>(mgrOff.ChildrensPtr.First + (84 * IntPtr.Size));
+                    var parentAddr = reader.ReadMemory<IntPtr>(mgrOff.ChildrensPtr.First + (90 * IntPtr.Size));
                     var parentOff = reader.ReadMemory<UiElementBaseOffset>(parentAddr);
                     this.sekhemasTrialMapPanel.Address =
                       ValidUiElementOrZero(reader.ReadMemory<IntPtr>(parentOff.ChildrensPtr.First));
@@ -548,7 +557,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Act2.Address = ResolveChildAddress(this.Address, Act2PanelChildPath);
             this.Act3.Address = ResolveChildAddress(this.Address, Act3PanelChildPath);
             this.Act4.Address = ResolveChildAddress(this.Address, Act4PanelChildPath);
-            this.Interlude.Address = ResolveChildAddress(this.Address, InterludePanelChildPath);
+            this.Act5.Address = ResolveChildAddress(this.Address, Act5PanelChildPath);
+            this.Act6.Address = ResolveChildAddress(this.Address, Act6PanelChildPath);
             this.Atlas.Address = ResolveChildAddress(this.Address, AtlasPanelChildPath);
             this.AtlasSkillsPanel.Address = ResolveChildAddress(this.Address, AtlasSkillsPanelChildPath);
             this.TempleConsole.Address = ResolveChildAddress(this.Address, TempleConsoleChildPath);

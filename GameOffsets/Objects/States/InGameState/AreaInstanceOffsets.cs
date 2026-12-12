@@ -7,13 +7,13 @@ namespace GameOffsets.Objects.States.InGameState
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct AreaInstanceOffsets
     {
-        [FieldOffset(0x0C4)] public byte CurrentAreaLevel;
-        [FieldOffset(0x11C)] public uint CurrentAreaHash;
+        [FieldOffset(0x0CC)] public byte CurrentAreaLevel;
+        [FieldOffset(0x12C)] public uint CurrentAreaHash;
         // Env which are activated. Keys can be found in Environments.dat file.
-        [FieldOffset(0x4C8)] public StdVector Environments; // EnvironmentStruct
-        [FieldOffset(0x5B8)] public LocalPlayerStruct PlayerInfo;
-        [FieldOffset(0x718)] public EntityListStruct Entities;
-        [FieldOffset(0x8F8)] public TerrainStruct TerrainMetadata;
+        [FieldOffset(0x520)] public StdVector Environments; // EnvironmentStruct
+        [FieldOffset(0x5C8)] public LocalPlayerStruct PlayerInfo;
+        [FieldOffset(0x750)] public EntityListStruct Entities;
+        [FieldOffset(0x940)] public TerrainStruct TerrainMetadata;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

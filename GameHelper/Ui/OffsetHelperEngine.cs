@@ -544,8 +544,8 @@ namespace GameHelper.Ui
 
             if (unmapped)
             {
-                res.Verdict = ProbeVerdict.Unverifiable;
                 var headerOk = readable.Count(x => x.Fields.Any(f => f.Kind == FieldKind.OwnerPtr && f.Status == FieldStatus.Pass));
+                res.Verdict = readable.Count > 0 && headerOk == readable.Count ? ProbeVerdict.Intact : ProbeVerdict.Unverifiable;
                 res.Detail = $"no layout registered; header owner-match {headerOk}/{readable.Count}";
                 return res;
             }
