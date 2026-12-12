@@ -54,9 +54,8 @@ namespace LootValue
         private DateTime nextDiagUtc = DateTime.MinValue;
 
         // Loot-tag mode (anchors chips to the game's loot labels via a throttled UI-tree scan).
-        // PoE 0.5.5 moved inline text-element wstrings by -0x30: UiElementBase lost 0x18 and
-        // the derived text class lost another 0x18. Verified live by RunecraftHelper as well.
-        private const int UiElementTextOffset = 0x360;
+        // PoE 1.0: inline text-element wstring at +0x358 (+0x360 now holds the font name).
+        private const int UiElementTextOffset = 0x358;
         private readonly List<TagChip> cachedTagChips = new();
         private readonly List<TagChip> runeshapeLabels = new();
         private DateTime nextRuneshapeUtc = DateTime.MinValue;

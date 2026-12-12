@@ -45,7 +45,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private static readonly int[] Act4PanelChildPath = { 23, 0, 3 };
         private static readonly int[] Act5PanelChildPath = { 23, 0, 4 };
         private static readonly int[] Act6PanelChildPath = { 23, 0, 5 };
-        private static readonly int[] AtlasPanelChildPath = { 23, 0, 7 };
+        private static readonly int[] AtlasPanelChildPath = { 23, 0, 6 };
         private static readonly int[] AtlasSkillsPanelChildPath = { 26, 0 };
         private static readonly int[] CurrencyExchangePanelChildPath = { 125 };
         private static readonly int[] GemcuttingPanelChildPath = { 57, 3 };
@@ -54,18 +54,30 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private static readonly int[] RightPanelCoopPath = { 23 };
         private static readonly int[] TempleConsoleChildPath = { 68, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
-        private const int AtlasNodeBiomeIdOffset = 0x2BE;
-        private const int AtlasNodeStatusByteOffset = 0x2BF;
-        // 0.5.5: the EndgameMaps row moved -0x10. The old +0x2A0 now points at the
-        // node's atlas-passive row, producing generated-looking ids or an empty name.
-        private const int AtlasNodeMapDataOffset = 0x290;
-        private const int AtlasNodeGridPositionOffset = 0x310;
+        // PoE 1.0: node fields are read directly off the node element (POE2Radar v0.19.1).
+        // +0x320 is the WorldAreas row; its +0x00 points at the UTF-16 map id ("MapXxx").
+        private const int AtlasNodeWorldAreaOffset = 0x320;
+        private const int AtlasNodeGridPositionOffset = 0x348;
+        private const int AtlasNodeBiomeIdOffset = 0x356;
+
+        // Low nibble: 1 or 2 = accessible, 3 = completed.
+        private const int AtlasNodeStateOffset = 0x357;
+        private const int AtlasNodeStateCompleted = 3;
+
+        // The Endgame canvas nests the node container, so the node class is found by scanning the
+        // canvas subtree for the class whose instances carry the most distinct grid coordinates,
+        // and the container is the parent holding the most of them (POE2Radar DetectNodeClass).
+        private const int AtlasNodeScanLimit = 200000;
+        private const int AtlasNodeMinDistinctGrids = 20;
+        private const int AtlasNodeGridRange = 512;
+        private const int AtlasNodeMinMatched = 8;
+        private const int AtlasNodeDetectRetryFrames = 60;
 
         // Atlas layout notes and offsets in this block are adapted from yokkenUA's Atlas plugin
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
-        // The panel owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x590;
+        // The node container owns a flat vector of {unknown, source grid, target grid} connection edges.
+        private const int AtlasNodeConnectionsVectorOffset = 0x5E8;
         private const int AtlasNodeContentNameOffset = 0x278;
 
         // +0x350 is the separate vector<u32> content-token store. It contains alternating
@@ -81,8 +93,6 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private const int AtlasNodeBadgeVecEndOffset = 0x370;
         private const int AtlasNodeBadgeRowToContentId = 100;
         private const int AtlasNodeBadgeContentIdOffset = 0x170;
-        private const byte AtlasNodeAccessibleBit = 0x01;
-        private const byte AtlasNodeCompletedBit = 0x02;
         private const int UiElementBaseFlagsOffset = 0x168;
         private const uint IsVisibleMask = 0x800;
         private const uint AtlasCurrentNodeMarkerFp = 0x502EF3;
@@ -111,6 +121,10 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private readonly List<PlayerMarker> atlasMarkers = new();
         private int atlasMapCacheFrameCounter = int.MaxValue;
         private int cachedAtlasMapCount = -1;
+        private IntPtr atlasCanvas;
+        private IntPtr atlasNodeContainer;
+        private IntPtr atlasNodeVtable;
+        private int atlasDetectRetryFrames;
 
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         private struct AtlasNodeConnectionEdgeOffsets
@@ -229,8 +243,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         public UiElementBase Act6 { get; }
 
         /// <summary>
-        ///     Gets the Atlas tab under the checkpoint / world-travel map panel.
-        ///     GameUi -> child 23 -> child 0 -> child 7.
+        ///     Gets the Atlas node container under the checkpoint / world-travel map panel.
+        ///     GameUi -> child 23 -> child 0 -> child 6 is the Endgame canvas; the container is the
+        ///     descendant holding the atlas map nodes (falls back to the canvas until nodes exist).
         /// </summary>
         public UiElementBase Atlas { get; }
 
@@ -482,6 +497,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Act5.Address = IntPtr.Zero;
             this.Act6.Address = IntPtr.Zero;
             this.Atlas.Address = IntPtr.Zero;
+            this.atlasCanvas = IntPtr.Zero;
+            this.atlasNodeContainer = IntPtr.Zero;
+            this.atlasNodeVtable = IntPtr.Zero;
             this.AtlasSkillsPanel.Address = IntPtr.Zero;
             this.TempleConsole.Address = IntPtr.Zero;
             this.CurrencyExchangePanel.Address = IntPtr.Zero;
@@ -559,7 +577,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Act4.Address = ResolveChildAddress(this.Address, Act4PanelChildPath);
             this.Act5.Address = ResolveChildAddress(this.Address, Act5PanelChildPath);
             this.Act6.Address = ResolveChildAddress(this.Address, Act6PanelChildPath);
-            this.Atlas.Address = ResolveChildAddress(this.Address, AtlasPanelChildPath);
+            this.Atlas.Address = this.ResolveAtlasNodeContainer(ResolveChildAddress(this.Address, AtlasPanelChildPath));
             this.AtlasSkillsPanel.Address = ResolveChildAddress(this.Address, AtlasSkillsPanelChildPath);
             this.TempleConsole.Address = ResolveChildAddress(this.Address, TempleConsoleChildPath);
         }
@@ -621,8 +639,11 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     continue;
                 }
 
-                if (fpMasked != (AtlasMapNodeFp & ~IsVisibleMask) &&
-                    fpMasked != (AtlasMistNodeFp & ~IsVisibleMask))
+                // Map nodes (including fogged and mist nodes) share the detected node class.
+                var isMapNode = this.atlasNodeVtable != IntPtr.Zero
+                    ? reader.TryReadMemory<IntPtr>(nodeUi.Address, out var vtable) && vtable == this.atlasNodeVtable
+                    : fpMasked == (AtlasMapNodeFp & ~IsVisibleMask) || fpMasked == (AtlasMistNodeFp & ~IsVisibleMask);
+                if (!isMapNode)
                 {
                     if (reader.TryReadMemory<int>(nodeUi.Address + AtlasRegionButtonRowIndexOffset, out var rowIndex) &&
                         rowIndex == AtlasOceanRegionButtonRow &&
@@ -643,6 +664,13 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 {
                     maps.Add(map);
                 }
+            }
+
+            if (this.atlasNodeVtable != IntPtr.Zero && maps.Count < AtlasNodeMinMatched)
+            {
+                // The cached container no longer holds the atlas nodes; detect again next update.
+                this.atlasNodeContainer = IntPtr.Zero;
+                this.atlasNodeVtable = IntPtr.Zero;
             }
 
             this.atlasMaps.Clear();
@@ -687,6 +715,153 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.atlasMapCacheFrameCounter = 0;
         }
 
+        /// <summary>
+        ///     Returns the atlas node container for the given Endgame canvas, detecting it (throttled)
+        ///     while the canvas is shown. Falls back to the canvas so visibility checks keep working.
+        /// </summary>
+        private IntPtr ResolveAtlasNodeContainer(IntPtr canvas)
+        {
+            if (canvas != this.atlasCanvas)
+            {
+                this.atlasCanvas = canvas;
+                this.atlasNodeContainer = IntPtr.Zero;
+                this.atlasNodeVtable = IntPtr.Zero;
+                this.atlasDetectRetryFrames = 0;
+            }
+
+            if (canvas == IntPtr.Zero || this.atlasNodeContainer != IntPtr.Zero)
+            {
+                return this.atlasNodeContainer != IntPtr.Zero ? this.atlasNodeContainer : canvas;
+            }
+
+            if (--this.atlasDetectRetryFrames > 0 || !IsHierarchicallyVisible(canvas))
+            {
+                return canvas;
+            }
+
+            this.atlasDetectRetryFrames = AtlasNodeDetectRetryFrames;
+            return this.DetectAtlasNodeContainer(canvas) ? this.atlasNodeContainer : canvas;
+        }
+
+        private bool DetectAtlasNodeContainer(IntPtr canvas)
+        {
+            var reader = Core.Process.Handle;
+            var queue = new Queue<IntPtr>();
+            var visited = new HashSet<IntPtr>();
+            var byVtable = new Dictionary<IntPtr, List<IntPtr>>();
+            var parentOf = new Dictionary<IntPtr, IntPtr>();
+            queue.Enqueue(canvas);
+            while (queue.Count > 0 && visited.Count < AtlasNodeScanLimit)
+            {
+                var element = queue.Dequeue();
+                if (element == IntPtr.Zero || !visited.Add(element) ||
+                    !reader.TryReadMemory<UiElementBaseOffset>(element, out var data) || data.Self != element)
+                {
+                    continue;
+                }
+
+                parentOf[element] = data.ParentPtr;
+                if (data.Vtable != IntPtr.Zero)
+                {
+                    if (!byVtable.TryGetValue(data.Vtable, out var list))
+                    {
+                        list = new List<IntPtr>();
+                        byVtable[data.Vtable] = list;
+                    }
+
+                    list.Add(element);
+                }
+
+                var childCount = data.ChildrensPtr.TotalElements(IntPtr.Size);
+                if (childCount is > 0 and <= 16384)
+                {
+                    foreach (var child in reader.ReadMemoryArray<IntPtr>(data.ChildrensPtr.First, (int)childCount))
+                    {
+                        queue.Enqueue(child);
+                    }
+                }
+            }
+
+            // Score classes on grid coordinates: every atlas node owns a distinct coordinate, while
+            // decorative classes repeat a handful of values.
+            var bestVtable = IntPtr.Zero;
+            var bestDistinct = 0;
+            foreach (var (vtable, elements) in byVtable)
+            {
+                if (elements.Count < AtlasNodeMinDistinctGrids)
+                {
+                    continue;
+                }
+
+                var coords = new HashSet<StdTuple2D<int>>();
+                var inRange = 0;
+                foreach (var element in elements)
+                {
+                    if (reader.TryReadMemory<StdTuple2D<int>>(element + AtlasNodeGridPositionOffset, out var grid) &&
+                        Math.Abs(grid.X) <= AtlasNodeGridRange && Math.Abs(grid.Y) <= AtlasNodeGridRange)
+                    {
+                        inRange++;
+                        coords.Add(grid);
+                    }
+                }
+
+                if (inRange < elements.Count / 2 || coords.Count < AtlasNodeMinDistinctGrids || coords.Count < inRange / 2)
+                {
+                    continue;
+                }
+
+                if (coords.Count > bestDistinct)
+                {
+                    bestDistinct = coords.Count;
+                    bestVtable = vtable;
+                }
+            }
+
+            if (bestVtable == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            // Node-class elements also appear outside the atlas, so the container is the parent
+            // holding the most of them.
+            var container = byVtable[bestVtable]
+                .Select(element => parentOf[element])
+                .Where(parent => parent != IntPtr.Zero)
+                .GroupBy(parent => parent)
+                .OrderByDescending(group => group.Count())
+                .Select(group => group.Key)
+                .FirstOrDefault();
+            if (container == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            this.atlasNodeVtable = bestVtable;
+            this.atlasNodeContainer = container;
+            return true;
+        }
+
+        private static bool IsHierarchicallyVisible(IntPtr element)
+        {
+            var reader = Core.Process.Handle;
+            for (var depth = 0; element != IntPtr.Zero && depth < 16; depth++)
+            {
+                if (!reader.TryReadMemory<UiElementBaseOffset>(element, out var data) || (data.Flags & IsVisibleMask) == 0)
+                {
+                    return false;
+                }
+
+                if (data.ParentPtr == element)
+                {
+                    break;
+                }
+
+                element = data.ParentPtr;
+            }
+
+            return true;
+        }
+
         private static AtlasMapNode? ReadAtlasMapNode(
             int index,
             UiElementBase nodeUi,
@@ -703,42 +878,29 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             // those expected, recoverable failures don't flood the log (and stall the app) — bail and
             // skip the node instead. A real map node reads cleanly through the whole chain.
             var reader = Core.Process.Handle;
-            if (!reader.TryReadMemory<IntPtr>(nodeAddr + 0x10, out var nodeDataStorage) || nodeDataStorage == IntPtr.Zero)
-            {
-                return null;
-            }
 
-            if (!reader.TryReadMemory<IntPtr>(nodeDataStorage + 0x20, out var nodeData) || nodeData == IntPtr.Zero)
-            {
-                return null;
-            }
-
-            // +0x310 is the atlas-wide coordinate used by the panel's connection edges. The
-            // superficially similar pair at +0x320 is only local to the node's generated region.
+            // The grid position is the atlas-wide coordinate used by the container's connection edges.
             if (!reader.TryReadMemory<StdTuple2D<int>>(nodeAddr + AtlasNodeGridPositionOffset, out var gridPosition) ||
-                !reader.TryReadMemory<byte>(nodeData + AtlasNodeBiomeIdOffset, out var biomeId) ||
-                !reader.TryReadMemory<byte>(nodeData + AtlasNodeStatusByteOffset, out var status))
+                !reader.TryReadMemory<byte>(nodeAddr + AtlasNodeBiomeIdOffset, out var biomeId) ||
+                !reader.TryReadMemory<byte>(nodeAddr + AtlasNodeStateOffset, out var status))
             {
                 return null;
             }
 
-            var state = (status & AtlasNodeCompletedBit) != 0
+            var nodeState = status & 0x0F;
+            var state = nodeState == AtlasNodeStateCompleted
                 ? AtlasMapNodeState.CompletedBase
-                : (status & AtlasNodeAccessibleBit) != 0
+                : nodeState is 1 or 2
                     ? AtlasMapNodeState.AccessibleNow
                     : AtlasMapNodeState.None;
 
             var mapId = string.Empty;
-            if (reader.TryReadMemory<IntPtr>(nodeData + AtlasNodeMapDataOffset, out var mapDataWrapper)
-                && mapDataWrapper != IntPtr.Zero)
+            if (reader.TryReadMemory<IntPtr>(nodeAddr + AtlasNodeWorldAreaOffset, out var worldArea)
+                && worldArea != IntPtr.Zero
+                && reader.TryReadMemory<IntPtr>(worldArea, out var idBuffer)
+                && idBuffer != IntPtr.Zero)
             {
-                if (reader.TryReadMemory<IntPtr>(mapDataWrapper, out var stringHeader)
-                    && stringHeader != IntPtr.Zero
-                    && reader.TryReadMemory<IntPtr>(stringHeader, out var stringBuffer)
-                    && stringBuffer != IntPtr.Zero)
-                {
-                    mapId = reader.ReadUnicodeString(stringBuffer);
-                }
+                mapId = reader.ReadUnicodeString(idBuffer);
             }
 
             ReadAtlasContentContainer(nodeUi, out var badgeAddresses, out var contentNames, out var badgeContentIds);
@@ -768,28 +930,17 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                               $"state={map.State} rawStatus=0x{map.RawStatus:X2}");
 
             var reader = Core.Process.Handle;
-            if (!reader.TryReadMemory<IntPtr>(map.Address + 0x10, out var nodeDataStorage) ||
-                nodeDataStorage == IntPtr.Zero ||
-                !reader.TryReadMemory<IntPtr>(nodeDataStorage + 0x20, out var nodeData) ||
-                nodeData == IntPtr.Zero)
-            {
-                result.AppendLine("nodeData=<unreadable>");
-                return result.ToString();
-            }
-
-            result.AppendLine($"nodeDataStorage=0x{nodeDataStorage.ToInt64():X} nodeData=0x{nodeData.ToInt64():X}");
             AppendAtlasHexDump(result, "node", map.Address, 0x280, 0x110);
-            AppendAtlasHexDump(result, "nodeData", nodeData, 0x250, 0x100);
 
-            if (reader.TryReadMemory<IntPtr>(nodeData + AtlasNodeMapDataOffset, out var mapDataWrapper) &&
-                mapDataWrapper != IntPtr.Zero)
+            if (reader.TryReadMemory<IntPtr>(map.Address + AtlasNodeWorldAreaOffset, out var worldArea) &&
+                worldArea != IntPtr.Zero)
             {
-                result.AppendLine($"mapDataWrapper=0x{mapDataWrapper.ToInt64():X}");
-                AppendAtlasHexDump(result, "mapData", mapDataWrapper, 0, 0x80);
+                result.AppendLine($"worldArea=0x{worldArea.ToInt64():X}");
+                AppendAtlasHexDump(result, "worldArea", worldArea, 0, 0x40);
             }
             else
             {
-                result.AppendLine("mapDataWrapper=<unreadable>");
+                result.AppendLine("worldArea=<unreadable>");
             }
 
             return result.ToString();

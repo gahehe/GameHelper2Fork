@@ -14,7 +14,7 @@ namespace SekhemaHelper
     /// Floor object is parent+0x318. Layers are floor+0x30.
     /// Room foreign keys: type +0x500, reward +0x510, affliction +0x520.
     /// Links: floor-object child 0, vector +0x2C8, 24-byte segments.
-    /// HUD text is GameUI child 13, leaf +0x360.
+    /// HUD text is GameUI child 13, leaf +0x358.
     /// </summary>
     internal static class SekhemaFloorRead
     {
@@ -329,7 +329,7 @@ namespace SekhemaHelper
         private static string LeafText(long slot)
         {
             var kids = SekhemaMemory.Children(slot);
-            return kids.Length > 1 ? SekhemaMemory.WString(kids[1] + 0x360) : string.Empty;
+            return kids.Length > 1 ? SekhemaMemory.WString(kids[1] + 0x358) : string.Empty;
         }
 
         private static int LeadingInt(string text)
