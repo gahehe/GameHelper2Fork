@@ -58,6 +58,7 @@ namespace Radar
         private ActiveCoroutine? onAreaChange;
         private IntPtr observedAreaInstanceAddress;
         private string observedAreaHash = string.Empty;
+        private byte[] observedWalkableData = Array.Empty<byte>();
 
         private string currentAreaName = string.Empty;
         private string tmpTileName = string.Empty;
@@ -2415,7 +2416,8 @@ namespace Radar
             var instance = Core.States.InGameStateObject.CurrentAreaInstance;
             if (instance.Address == IntPtr.Zero ||
                 (instance.Address == this.observedAreaInstanceAddress &&
-                 instance.AreaHash == this.observedAreaHash))
+                 instance.AreaHash == this.observedAreaHash &&
+                 ReferenceEquals(instance.GridWalkableData, this.observedWalkableData)))
             {
                 return;
             }
@@ -2432,6 +2434,7 @@ namespace Radar
             var instance = Core.States.InGameStateObject.CurrentAreaInstance;
             this.observedAreaInstanceAddress = instance.Address;
             this.observedAreaHash = instance.AreaHash;
+            this.observedWalkableData = instance.GridWalkableData;
             this.currentAreaName = Core.States.InGameStateObject.CurrentWorldInstance.AreaDetails.Id;
             this.SwitchReachedPathsToCurrentArea();
             this.GenerateMapTexture();
@@ -2790,6 +2793,7 @@ namespace Radar
             this.currentAreaName = string.Empty;
             this.observedAreaInstanceAddress = IntPtr.Zero;
             this.observedAreaHash = string.Empty;
+            this.observedWalkableData = Array.Empty<byte>();
         }
 
         private bool IsLocalCoopActive(Render playerRender, bool hasOtherPlayer)

@@ -256,24 +256,18 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var reader = Core.Process.Handle;
             var data = reader.ReadMemory<AreaInstanceOffsets>(this.Address);
 
-            if (hasAddressChanged)
+            // The instance address can appear before the game finishes loading the area, and the
+            // game may reuse an instance allocation for the next area. A hash change is therefore
+            // treated as an area change, and missing terrain is retried until it becomes valid.
+            var areaHash = $"{data.CurrentAreaHash:X}";
+            if (hasAddressChanged || areaHash != this.AreaHash)
             {
                 this.Cleanup(true);
                 this.TerrainMetadata = data.TerrainMetadata;
                 this.CurrentAreaLevel = data.CurrentAreaLevel;
-                this.AreaHash = $"{data.CurrentAreaHash:X}";
-                if (this.TryGetTerrainDimensions(out _, out _, out _, out _))
+                this.AreaHash = areaHash;
+                if (!this.TryReadTerrain())
                 {
-                    this.GridWalkableData = reader.ReadStdVector<byte>(
-                        this.TerrainMetadata.GridWalkableData);
-                    this.GridHeightData = this.GetTerrainHeight();
-                    this.TgtTilesLocations = this.GetTgtFileData();
-                }
-                else
-                {
-                    this.GridWalkableData = Array.Empty<byte>();
-                    this.GridHeightData = Array.Empty<float[]>();
-                    this.TgtTilesLocations = new();
                     Console.WriteLine(
                         $"[AreaInstance] Rejected invalid terrain metadata at 0x{this.Address.ToInt64():X}: " +
                         $"TotalTiles={this.TerrainMetadata.TotalTiles}, " +
@@ -282,12 +276,41 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                         "The area may exceed the size limit, or the AreaInstance/TerrainMetadata offsets may have shifted.");
                 }
             }
+            else if (this.GridHeightData.Length == 0)
+            {
+                this.TerrainMetadata = data.TerrainMetadata;
+                if (this.TryGetTerrainDimensions(out _, out _, out _, out _))
+                {
+                    this.TryReadTerrain();
+                }
+            }
 
             this.UpdateEnvironmentAndCaches(data.Environments);
             this.ServerDataObject.Address = data.PlayerInfo.ServerDataPtr;
             this.Player.Address = data.PlayerInfo.LocalPlayerPtr;
             this.UpdateEntities(data.Entities.AwakeEntities, this.AwakeEntities, true);
             this.AddEntityBackedPlayerBuffs();
+        }
+
+        /// <summary>
+        ///     Reads the walkable, height and tgt data described by <see cref="TerrainMetadata"/>.
+        /// </summary>
+        /// <returns>false when the terrain metadata is not valid yet; the terrain data is left empty.</returns>
+        private bool TryReadTerrain()
+        {
+            if (!this.TryGetTerrainDimensions(out _, out _, out _, out _))
+            {
+                this.GridWalkableData = Array.Empty<byte>();
+                this.GridHeightData = Array.Empty<float[]>();
+                this.TgtTilesLocations = new();
+                return false;
+            }
+
+            this.GridWalkableData = Core.Process.Handle.ReadStdVector<byte>(
+                this.TerrainMetadata.GridWalkableData);
+            this.GridHeightData = this.GetTerrainHeight();
+            this.TgtTilesLocations = this.GetTgtFileData();
+            return true;
         }
 
         private void AddEntityBackedPlayerBuffs()
