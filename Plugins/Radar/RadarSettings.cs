@@ -289,6 +289,11 @@ namespace Radar
         public bool EnablePOIBackground = true;
 
         /// <summary>
+        /// Gets a value indicating wether user want to show the revealed supply chest map pins.
+        /// </summary>
+        public bool ShowSupplyChestPins = true;
+
+        /// <summary>
         /// Gets the Tgts and their expected clusters per area/zone/map.
         /// </summary>
         [JsonIgnore]

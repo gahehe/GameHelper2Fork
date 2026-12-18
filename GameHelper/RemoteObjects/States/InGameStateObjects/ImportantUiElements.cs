@@ -77,13 +77,13 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
         // The node container owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x5E8;
+        private const int AtlasNodeConnectionsVectorOffset = 0x5F8;
         private const int AtlasNodeContentNameOffset = 0x278;
 
-        // +0x350 is the separate vector<u32> content-token store. It contains alternating
+        // +0x388 is the separate vector<u32> content-token store. It contains alternating
         // {stat-row id, value} entries; expose them in the legacy packed form expected by
         // AtlasMapNode (value*64 in the high word, stat id in the low word).
-        private const int AtlasNodeContentVecOffset = 0x350;
+        private const int AtlasNodeContentVecOffset = 0x388;
 
         // Unlike culled UI badge children, +0x368/+0x370 is a persistent sorted vector<u8> of
         // EndgameMapContent row indices. AtlasMapNodeWidget's constructor fills it from server
@@ -613,7 +613,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             }
 
             var reader = Core.Process.Handle;
-            var connections = ReadAtlasConnections(this.Atlas.Address);
+            var mapNodes = new List<(int Index, UiElementBase Ui)>(atlasCount);
+            var nodeGrids = new HashSet<StdTuple2D<int>>();
             var maps = new List<AtlasMapNode>(atlasCount);
             var oceanButtons = new List<AtlasRegionButton>();
             var markers = new List<PlayerMarker>(2);
@@ -659,7 +660,17 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                     continue;
                 }
 
-                var map = ReadAtlasMapNode(i, nodeUi, connections);
+                mapNodes.Add((i, nodeUi));
+                if (reader.TryReadMemory<StdTuple2D<int>>(nodeUi.Address + AtlasNodeGridPositionOffset, out var nodeGrid))
+                {
+                    nodeGrids.Add(nodeGrid);
+                }
+            }
+
+            var connections = ReadAtlasConnections(this.Atlas.Address, nodeGrids);
+            foreach (var (index, nodeUi) in mapNodes)
+            {
+                var map = ReadAtlasMapNode(index, nodeUi, connections);
                 if (map != null)
                 {
                     maps.Add(map);
@@ -1059,7 +1070,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 contentNames.Add(name);
         }
 
-        private static Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> ReadAtlasConnections(IntPtr atlasAddress)
+        private static Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> ReadAtlasConnections(
+            IntPtr atlasAddress,
+            HashSet<StdTuple2D<int>> nodeGrids)
         {
             var result = new Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>>();
             if (atlasAddress == IntPtr.Zero)
@@ -1072,6 +1085,12 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             var connections = reader.ReadStdVector<AtlasNodeConnectionEdgeOffsets>(connectionVector);
             foreach (var connection in connections)
             {
+                // A drifted vector offset yields edges whose endpoints are not real nodes; drop them.
+                if (!nodeGrids.Contains(connection.Source) || !nodeGrids.Contains(connection.Target))
+                {
+                    continue;
+                }
+
                 AddAtlasConnection(result, connection.Source, connection.Target);
             }
 

@@ -7,6 +7,7 @@ namespace GameHelper.RemoteObjects.UiElement
     using System;
     using System.Numerics;
     using GameHelper.Cache;
+    using GameOffsets.Natives;
     using GameOffsets.Objects.UiElement;
     using ImGuiNET;
 
@@ -15,8 +16,12 @@ namespace GameHelper.RemoteObjects.UiElement
     /// </summary>
     public class MapUiElement : UiElementBase
     {
+        // A real pin list holds a few hundred markers; reject a torn or stale vector.
+        private const long MaxPinBytes = 65536;
+
         private Vector2 defaultShift = Vector2.Zero;
         private Vector2 shift = Vector2.Zero;
+        private StdVector pins;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="MapUiElement" /> class.
@@ -43,6 +48,22 @@ namespace GameHelper.RemoteObjects.UiElement
         public float Zoom { get; private set; } = 0.5f;
 
         /// <summary>
+        ///     Reads the native markers drawn on this map. Positions are world coordinates.
+        /// </summary>
+        /// <returns>The map pins, or an empty array when the pin vector is not readable.</returns>
+        public MapPinOffset[] ReadPins()
+        {
+            var bytes = this.pins.Last.ToInt64() - this.pins.First.ToInt64();
+            if (this.pins.First == IntPtr.Zero || bytes <= 0 || bytes > MaxPinBytes ||
+                this.pins.End.ToInt64() < this.pins.Last.ToInt64())
+            {
+                return [];
+            }
+
+            return Core.Process.Handle.ReadStdVector<MapPinOffset>(this.pins);
+        }
+
+        /// <summary>
         ///     Converts the <see cref="LargeMapUiElement" /> class data to ImGui.
         /// </summary>
         internal override void ToImGui()
@@ -60,6 +81,7 @@ namespace GameHelper.RemoteObjects.UiElement
             this.shift = default;
             this.defaultShift = default;
             this.Zoom = 0.5f;
+            this.pins = default;
         }
 
         /// <inheritdoc />
@@ -74,6 +96,7 @@ namespace GameHelper.RemoteObjects.UiElement
             this.defaultShift.Y = data.DefaultShift.Y;
 
             this.Zoom = data.Zoom;
+            this.pins = data.Pins;
 
         }
     }

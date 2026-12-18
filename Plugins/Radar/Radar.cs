@@ -43,6 +43,16 @@ namespace Radar
         // terrain variants) live under this folder; matching the prefix combines them all.
         private const string RunestoneTgtPrefix = "Metadata/Terrain/Leagues/Expedition/Tiles/CampaignRunes/";
 
+        // Native map pins (POE2Radar v0.19.3, Steam 1.0): the Supplies Chest marker icon, the
+        // revealed bit, and the local player marker used to confirm the pins belong to this area.
+        private const uint SupplyChestMapIcon = 0x4AB;
+        private const uint MapPinRevealedFlag = 0x1;
+        private const uint PlayerMapPinFlags = 0x100;
+        private const float PlayerMapPinMaxGridDistance = 128f;
+        private const long SupplyPinRefreshIntervalMs = 250;
+        private readonly List<Vector2> supplyPins = new();
+        private long nextSupplyPinRefreshMs;
+
         private readonly string delveChestStarting = "Metadata/Chests/DelveChests/";
         private readonly Dictionary<uint, string> delveChestCache = new();
 
@@ -207,6 +217,8 @@ namespace Radar
             ImGui.Checkbox(this.PluginText.Label("settings.show_terrain_poi", "Show terrain points of interest (A.K.A Terrain POI)", "RadarShowTerrainPoi"), ref this.Settings.ShowImportantPOI);
             ImGui.ColorEdit4(this.PluginText.Label("settings.terrain_poi_color", "Terrain POI text color", "RadarTerrainPoiColor"), ref this.Settings.POIColor);
             ImGui.Checkbox(this.PluginText.Label("settings.poi_background", "Add black background to Terrain POI text", "RadarPoiBackground"), ref this.Settings.EnablePOIBackground);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_supply_pins", "Show Supplies Chest map pins", "RadarShowSupplyPins"), ref this.Settings.ShowSupplyChestPins);
+            ImGuiHelper.ToolTip(this.PluginText.T("settings.show_supply_pins.tooltip", "Labels revealed Supplies Chest markers from the game map, even outside entity range."));
             ImGui.Checkbox(this.PluginText.Label("settings.show_straight_line", "Show Straight-Line Arrow to POIs", "RadarShowStraightLine"), ref this.Settings.ShowStraightLine);
             ImGuiHelper.ToolTip(this.PluginText.T("settings.show_straight_line.tooltip", "Draws a straight line+arrow to each POI. Green = clear, Red = blocked."));
             ImGui.Checkbox(this.PluginText.Label("settings.show_smooth_path", "Show A* Smooth Path to POIs", "RadarShowSmoothPath"), ref this.Settings.ShowSmoothPath);
@@ -752,6 +764,79 @@ namespace Radar
                     }
                 }
             }
+
+            if (this.Settings.ShowSupplyChestPins)
+            {
+                this.RefreshSupplyPins();
+                var supplyLabel = this.PluginText.T("poi.supplies", "Supplies");
+                var supplyLabelSize = this.GetTextHalfSize(supplyLabel);
+                foreach (var pin in this.supplyPins)
+                {
+                    drawString(supplyLabel, pin, supplyLabelSize, this.Settings.EnablePOIBackground);
+                }
+            }
+        }
+
+        private void RefreshSupplyPins()
+        {
+            var now = Environment.TickCount64;
+            if (now < this.nextSupplyPinRefreshMs)
+            {
+                return;
+            }
+
+            this.nextSupplyPinRefreshMs = now + SupplyPinRefreshIntervalMs;
+            this.supplyPins.Clear();
+            var inGameState = Core.States.InGameStateObject;
+            var areaInstance = inGameState.CurrentAreaInstance;
+            if (!areaInstance.Player.TryGetComponent<Render>(out var playerRender))
+            {
+                return;
+            }
+
+            var playerGrid = new Vector2(playerRender.GridPosition.X, playerRender.GridPosition.Y);
+            var worldToGrid = areaInstance.WorldToGridConvertor;
+            foreach (var map in new[] { inGameState.GameUi.LargeMap, inGameState.GameUi.MiniMap })
+            {
+                var pins = map.ReadPins();
+
+                // A stale vector from the previous area has no player marker near the player.
+                var isCurrentArea = false;
+                foreach (var pin in pins)
+                {
+                    if (pin.Icon == 0 && pin.Flags == PlayerMapPinFlags &&
+                        Vector2.Distance(PinGrid(pin), playerGrid) <= PlayerMapPinMaxGridDistance)
+                    {
+                        isCurrentArea = true;
+                        break;
+                    }
+                }
+
+                if (!isCurrentArea)
+                {
+                    continue;
+                }
+
+                foreach (var pin in pins)
+                {
+                    if (pin.Icon != SupplyChestMapIcon || (pin.Flags & MapPinRevealedFlag) == 0)
+                    {
+                        continue;
+                    }
+
+                    var grid = PinGrid(pin);
+                    if (!float.IsFinite(grid.X) || !float.IsFinite(grid.Y) || grid.X < 0 || grid.Y < 0 ||
+                        this.supplyPins.Any(known => Vector2.DistanceSquared(known, grid) < 1f))
+                    {
+                        continue;
+                    }
+
+                    this.supplyPins.Add(grid);
+                }
+            }
+
+            Vector2 PinGrid(GameOffsets.Objects.UiElement.MapPinOffset pin) =>
+                new(pin.WorldPosition.X / worldToGrid, pin.WorldPosition.Y / worldToGrid);
         }
 
         private void DrawDirectionLines(
