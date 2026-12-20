@@ -1413,7 +1413,8 @@ namespace Radar
                             }
                             // Known model variant (works pre-detonation, via the .ao model).
                             else if (entityValue.TryGetComponent<Animated>(out var markerModel) &&
-                                RadarSettings.ExpeditionModelKeyForPath(markerModel.ModelPath) is { } modelKey)
+                                (RadarSettings.ExpeditionModelKeyForPath(markerModel.ModelPath) ??
+                                 RadarSettings.ExpeditionModelKeyForPath(markerModel.Path)) is { } modelKey)
                             {
                                 if (this.Settings.ExpeditionModelIcons.TryGetValue(modelKey, out var modelIcon) &&
                                     modelIcon.Draw)
@@ -1806,7 +1807,8 @@ namespace Radar
                             }
                             // Known model variant (works pre-detonation, via the .ao model).
                             else if (ev.TryGetComponent<Animated>(out var markerModel) &&
-                                RadarSettings.ExpeditionModelKeyForPath(markerModel.ModelPath) is { } modelKey)
+                                (RadarSettings.ExpeditionModelKeyForPath(markerModel.ModelPath) ??
+                                 RadarSettings.ExpeditionModelKeyForPath(markerModel.Path)) is { } modelKey)
                             {
                                 if (this.Settings.ExpeditionModelIcons.TryGetValue(modelKey, out var modelIcon) &&
                                     modelIcon.Draw)

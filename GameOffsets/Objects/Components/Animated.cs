@@ -7,7 +7,7 @@ namespace GameOffsets.Objects.Components
     public struct AnimatedOffsets
     {
         [FieldOffset(0x0000)] public ComponentHeader Header;
-        [FieldOffset(0x0280)] public IntPtr AnimatedEntityPtr;
+        [FieldOffset(0x0288)] public IntPtr AnimatedEntityPtr; // PoE2 1.0 (POE2Radar v0.20.2); was 0x280
 
         // Points to the model-info object that ultimately references the loaded .ao model file
         // (see AnimatedModelInfoOffsets). The .ao path is what distinguishes otherwise-identical

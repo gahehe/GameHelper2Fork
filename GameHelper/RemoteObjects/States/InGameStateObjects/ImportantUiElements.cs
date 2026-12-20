@@ -77,7 +77,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
         // The node container owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x5F8;
+        // Steam 1.0 uses 0x5F8, the Standalone client 0x5F0 and the earlier 1.0 layout 0x5E8 (POE2Radar v0.20.2).
+        private static readonly int[] AtlasNodeConnectionsVectorOffsets = [0x5F8, 0x5F0, 0x5E8];
+        private const long AtlasNodeMaxConnectionBytes = 200000L * 20;
         private const int AtlasNodeContentNameOffset = 0x278;
 
         // +0x388 is the separate vector<u32> content-token store. It contains alternating
@@ -1080,21 +1082,59 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 return result;
             }
 
-            var reader = Core.Process.Handle;
-            var connectionVector = reader.ReadMemory<StdVector>(atlasAddress + AtlasNodeConnectionsVectorOffset);
-            var connections = reader.ReadStdVector<AtlasNodeConnectionEdgeOffsets>(connectionVector);
-            foreach (var connection in connections)
+            // The client layouts differ, so accept the first candidate whose edges mostly land on real
+            // nodes; otherwise keep whatever valid edges the primary offset has.
+            List<AtlasNodeConnectionEdgeOffsets>? primary = null;
+            foreach (var offset in AtlasNodeConnectionsVectorOffsets)
             {
-                // A drifted vector offset yields edges whose endpoints are not real nodes; drop them.
-                if (!nodeGrids.Contains(connection.Source) || !nodeGrids.Contains(connection.Target))
+                var edges = ReadValidAtlasEdges(atlasAddress + offset, nodeGrids, out var total);
+                primary ??= edges;
+                if (edges.Count > 0 && edges.Count >= Math.Min(3, total) && edges.Count * 4L >= total * 3L)
                 {
-                    continue;
+                    primary = edges;
+                    break;
                 }
+            }
 
+            foreach (var connection in primary ?? [])
+            {
                 AddAtlasConnection(result, connection.Source, connection.Target);
             }
 
             return result;
+        }
+
+        private static List<AtlasNodeConnectionEdgeOffsets> ReadValidAtlasEdges(
+            IntPtr vectorAddress,
+            HashSet<StdTuple2D<int>> nodeGrids,
+            out int total)
+        {
+            var valid = new List<AtlasNodeConnectionEdgeOffsets>();
+            total = 0;
+            var reader = Core.Process.Handle;
+            if (!reader.TryReadMemory<StdVector>(vectorAddress, out var connectionVector))
+            {
+                return valid;
+            }
+
+            var bytes = connectionVector.Last.ToInt64() - connectionVector.First.ToInt64();
+            if (bytes <= 0 || bytes > AtlasNodeMaxConnectionBytes)
+            {
+                return valid;
+            }
+
+            var connections = reader.ReadStdVector<AtlasNodeConnectionEdgeOffsets>(connectionVector);
+            total = connections.Length;
+            foreach (var connection in connections)
+            {
+                // A drifted vector offset yields edges whose endpoints are not real nodes; drop them.
+                if (nodeGrids.Contains(connection.Source) && nodeGrids.Contains(connection.Target))
+                {
+                    valid.Add(connection);
+                }
+            }
+
+            return valid;
         }
 
         private static void AddAtlasConnection(

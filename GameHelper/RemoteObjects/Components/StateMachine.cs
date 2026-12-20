@@ -67,11 +67,15 @@
         private const int StationFromListener = 0xA0;    // station = *(node) - 0xA0
         private const int StationDeviceBackPtr = 0x10;   // station + 0x10 : back-ptr to device entity
         private const int StationAnchorRef = 0x28;       // station + 0x28 : Expedition2Runes row (0 = unique)
-        private const int StationAnchorHolder = 0x30;    // station + 0x30 : holder; +0x28 -> table pointer
+        private const int StationAnchorHolder = 0x30;    // station + 0x30 : holder; +0x28 -> table StdVector
         private const int StationSocketCount = 0x38;     // station + 0x38 : int socket/hole count
         private const int StationAnchorPos = 0x3C;       // station + 0x3C : int anchor hole index
-        private const int StationRuneStride = 0x68;
+
+        // The Expedition2Runes row width changes between patches (0x68 in 0.5, 0x7C in 1.0), so it is
+        // derived from the table span over the fixed row count instead of hardcoded (POE2Radar v0.20.2).
         private const int StationRuneRows = 34;
+        private const int StationRuneMinStride = 0x30;
+        private const int StationRuneMaxStride = 0x180;
 
         /// <summary>
         ///     Hole count and anchor rune of the RuneStation listening on this component.
@@ -140,22 +144,29 @@
                 return true;
             }
 
+            if (pos < 0 || pos >= holes)
+            {
+                info = new RuneStationRead { HoleCount = holes, AnchorIndex = -1, AnchorPosition = -1, IsUnique = false };
+                return true;
+            }
+
             var idx = -1;
             var holder = reader.ReadMemory<IntPtr>(station + StationAnchorHolder);
             if (holder != IntPtr.Zero)
             {
                 var tablePtr = reader.ReadMemory<IntPtr>(holder + StationAnchorRef);
-                if (tablePtr != IntPtr.Zero)
+                if (tablePtr != IntPtr.Zero && reader.TryReadMemory<StdVector>(tablePtr, out var table))
                 {
-                    var tableBase = reader.ReadMemory<long>(tablePtr);
+                    var tableBase = table.First.ToInt64();
+                    var span = table.Last.ToInt64() - tableBase;
+                    var stride = span / StationRuneRows;
                     var delta = row.ToInt64() - tableBase;
-                    if (tableBase != 0 && delta >= 0 && delta % StationRuneStride == 0)
+                    if (tableBase != 0 && table.End.ToInt64() >= table.Last.ToInt64() &&
+                        span > 0 && span % StationRuneRows == 0 &&
+                        stride is >= StationRuneMinStride and <= StationRuneMaxStride &&
+                        delta >= 0 && delta < span && delta % stride == 0)
                     {
-                        var candidate = (int)(delta / StationRuneStride);
-                        if (candidate >= 0 && candidate < StationRuneRows)
-                        {
-                            idx = candidate;
-                        }
+                        idx = (int)(delta / stride);
                     }
                 }
             }
