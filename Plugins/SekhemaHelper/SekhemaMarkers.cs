@@ -175,7 +175,10 @@ namespace SekhemaHelper
                 return MarkerKind.Portal;
             }
 
-            if (path.Contains("MarakethSanctum", StringComparison.Ordinal) && path.Contains("Chest", StringComparison.Ordinal))
+            // MarakethSanctum/SmallChests/ holds breakable pots, urns and small chests, not reward caches.
+            if (path.Contains("MarakethSanctum", StringComparison.Ordinal)
+                && path.Contains("Chest", StringComparison.Ordinal)
+                && !path.Contains("/SmallChests/", StringComparison.Ordinal))
             {
                 return MarkerKind.Chest;
             }

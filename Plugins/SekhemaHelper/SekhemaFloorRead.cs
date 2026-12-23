@@ -12,7 +12,7 @@ namespace SekhemaHelper
     /// <summary>
     /// Trial floor read. Visual panel is GameUI child 90 child 0.
     /// Floor object is parent+0x318. Layers are floor+0x30.
-    /// Room foreign keys: type +0x500, reward +0x510, affliction +0x520.
+    /// Room foreign keys: type +0x508, reward +0x518, affliction +0x528.
     /// Links: floor-object child 0, vector +0x2C8, 24-byte segments.
     /// HUD text is GameUI child 13, leaf +0x358.
     /// </summary>
@@ -52,11 +52,11 @@ namespace SekhemaHelper
                 {
                     var widget = rooms[ri];
                     var room = new SekhemaRoom { Layer = li, Index = ri, Widget = widget };
-                    var typeId = RowId(widget, 0x500);
-                    var rewardId = RowId(widget, 0x510);
+                    var typeId = RowId(widget, 0x508);
+                    var rewardId = RowId(widget, 0x518);
                     room.RoomType = RoomType(typeId);
                     room.Reward = Reward(rewardId);
-                    room.Affliction = RowName(widget, 0x520);
+                    room.Affliction = RowName(widget, 0x528);
                     var rw = SekhemaMemory.F32(widget + 0x270);
                     var rh = SekhemaMemory.F32(widget + 0x274);
                     if (rw < 1f)
