@@ -134,6 +134,14 @@ namespace Atlas2
             AddNamed("Unique Maps", "unique", new(0f, 0f, 0f, 0.85f), "Ancient Gateway", "Castaway", "Eastern Gateway", "Freight", "Jado's Campsite", "Merchant's Campsite", "Moment of Zen", "Moor of Fallen Skies", "Precursor Tower", "Site of the Chosen", "The Ezomyte Megaliths", "The Fractured Lake", "The Silent Cave", "The Viridian Wildwood", "The Voyage", "Untainted Paradise", "Vaults of Kamasa", "Western Gateway");
             MapGroups[^1].BackgroundColor = new(1f, 0.56f, 0f, 1f);
             AddNamed("Special", "special", new(1f, 1f, 1f, 1f), "Ice Cave");
+            AddBuiltIn("Player Hideouts: Rewards", "player_hideout_reward", new(0f, 0f, 0f, 1f), new(1f, 0.84f, 0f, 1f), "Mirror of Kalandra", "Mageblood", "Headhunter", "Hinekora's Lock", "Divine Orb");
+            MapGroups[^1].DrawPath = true;
+            MapGroups[^1].MaxHops = 50;
+            AddBuiltIn("Player Hideouts", "player_hideout", new(1f, 1f, 1f, 1f), new(0.6f, 0.05f, 0.1f, 1f), "All player hideouts");
+            AddNamed("Conqueror Castles", "conqueror_castle", new(1f, 1f, 1f, 1f), "Ezomyte Castle", "Frozen Lake", "Karui Castle", "Lazarin Castle", "Maraketh Castle", "Morukoa Castle", "Rathmire Castle", "The Last Bastion", "The Sanguar Sanctuary");
+            MapGroups[^1].BackgroundColor = new(0.1f, 0.3f, 0.8f, 1f);
+            AddNamed("Conqueror Battles", "conqueror_battle", new(1f, 0.6f, 0.3f, 1f), "Barren Marsh", "Besieged Village", "Coastal Warcamp", "Commune of the Lost", "Defiled Village", "Desert Forum", "Dried Cistern", "Fortified Penitentiary", "Frenzied Village", "Gemling Sanctum", "Guarded Manse", "Hostage Encampment", "Impenetrable Fortress", "Merciless Tribe", "Necromancer's Gathering", "Neglected Lighthouse", "Noble Necropolis", "Ominous Altar", "Outlaw Convoy", "Raucous Menagerie", "Serpent Territory", "Treacherous Dig Site", "Twilight Watchtower", "Vulnerable Colony");
+            AddNamed("Recruitment Outposts", "conqueror_recruit", new(0.6f, 0.75f, 0.6f, 1f), "Recruitment Outpost");
         }
 
         private static Dictionary<string, int> CreateDefaultRitualRewardWeights() => new(System.StringComparer.OrdinalIgnoreCase)

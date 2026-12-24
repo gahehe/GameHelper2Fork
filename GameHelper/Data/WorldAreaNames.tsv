@@ -22,6 +22,68 @@ CharacterSelect	Character Select
 ChayulaLeague	Monastery of the Keepers
 ChayulaLeague_Tower	Hive Fortress
 ChayulaLeague_TowerBoss	Hive Colony
+Conquerors_Caravan	Bandit Caravan
+Conquerors_Caravan_Endgame	Outlaw Convoy
+Conquerors_Carver	Azak Village
+Conquerors_Carver_Endgame	Merciless Tribe
+Conquerors_Castle_Ezomyte	Rathmire Castle
+Conquerors_Castle_EzomytePvP	Ezomyte Castle
+Conquerors_Castle_Karui	Morukoa Castle
+Conquerors_Castle_KaruiPvP	Karui Castle
+Conquerors_Castle_Maraketh	Lazarin Castle
+Conquerors_Castle_MarakethPvP	Maraketh Castle
+Conquerors_Castle_Unclaimed	The Last Bastion
+Conquerors_Castle_Vampire	Frozen Lake
+Conquerors_Castle_Vampire_Arena	The Sanguar Sanctuary
+Conquerors_Docks	Twilight Watchtower
+Conquerors_Docks_Endgame	Neglected Lighthouse
+Conquerors_Endgame_Recruit	Recruitment Outpost
+Conquerors_EstateSiege	Garrisoned Estate
+Conquerors_EstateSiege_Endgame	Guarded Manse
+Conquerors_FaridunGates	Fortified Gate
+Conquerors_FaridunGates_Endgame	Impenetrable Fortress
+Conquerors_FaridunQimah	Arid Reservoir
+Conquerors_FaridunQimah_Endgame	Dried Cistern
+Conquerors_ForestCamp	Forest Outpost
+Conquerors_ForestCamp_Endgame	Hostage Encampment
+Conquerors_GoblinCamp	Kinfolk Bestiary
+Conquerors_GoblinCamp_Endgame	Raucous Menagerie
+Conquerors_Karui_Defence	Embattled Tribe
+Conquerors_Karui_Defence_Endgame	Coastal Warcamp
+Conquerors_Karui_Offence	Raider Village
+Conquerors_Karui_Offence_Endgame	Frenzied Village
+Conquerors_Lighthouse	Twilight Watchtower
+Conquerors_Lighthouse2	Twilight Watchtower
+Conquerors_Lighthouse_Endgame	Twilight Watchtower
+Conquerors_LostMen_Ritual	Lost Men Ritual Site
+Conquerors_LostMen_Ritual_Endgame	Necromancer's Gathering
+Conquerors_NobleCemetery	Crimson Cemetery
+Conquerors_NobleCemetery_Endgame	Noble Necropolis
+Conquerors_Picts_Ritual	Menacing Ritual Site
+Conquerors_Picts_Ritual_Endgame	Ominous Altar
+Conquerors_Picts_Village	Foreboding Village
+Conquerors_Picts_Village2	Foreboding Village
+Conquerors_Picts_Village_Endgame	Commune of the Lost
+Conquerors_Prison	Ogham Prison
+Conquerors_Prison_Endgame	Fortified Penitentiary
+Conquerors_QuarryCamp	Enslavement Quarry
+Conquerors_QuarryCamp_Endgame	Treacherous Dig Site
+Conquerors_SerpentClan	Serpent Clan Stronghold
+Conquerors_SerpentClan_Endgame	Serpent Territory
+Conquerors_Temples	Heretical Temple
+Conquerors_Temples_Endgame	Gemling Sanctum
+Conquerors_TownMapEzomyte	Ezomyte Town
+Conquerors_TownMapKarui	Karui Town
+Conquerors_TownMapMaraketh	Maraketh Town
+Conquerors_Village_Defence	Threatened Village
+Conquerors_Village_Defence_Endgame	Vulnerable Colony
+Conquerors_Village_Offense	Corrupted Hamlet
+Conquerors_Village_Offense_Endgame	Defiled Village
+Conquerors_Village_Offense_Endgame_Story	Besieged Village
+Conquerors_WaterTemple	Sacred Temple
+Conquerors_WaterTemple_Endgame	Desert Forum
+Conquerors_Ziggurat	Imperilled Encampment
+Conquerors_Ziggurat_Endgame	Barren Marsh
 CurrentTown	Current Town
 Delirium_Act1Town	Simulacrum of Delusion
 Delirium_Act1Town_Quest	Simulacrum of Delusion
@@ -424,6 +486,8 @@ P3_6	Etched Ravine
 P3_7	The Cuachic Vault
 P3_Town	The Glade
 PersonalHideout	Your Hideout
+PlayerAtlasHideout	Player Hideout
+PlayerAtlasHideoutInert	Player Hideout
 PrecursorVault	Precursor Vault
 Programming	Programming World
 Programming_Lite	Programming World (Lite)

@@ -55,7 +55,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private static readonly int[] TempleConsoleChildPath = { 68, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
         // PoE 1.0: node fields are read directly off the node element (POE2Radar v0.19.1).
+        // +0x2D0 is the tooltip std::wstring; the game fills it only while the node is rendered.
         // +0x320 is the WorldAreas row; its +0x00 points at the UTF-16 map id ("MapXxx").
+        private const int AtlasNodeTooltipOffset = 0x2D0;
         private const int AtlasNodeWorldAreaOffset = 0x320;
         private const int AtlasNodeGridPositionOffset = 0x348;
         private const int AtlasNodeBiomeIdOffset = 0x356;
@@ -120,6 +122,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private readonly List<AtlasMapNode> atlasMaps = new();
         private readonly List<AtlasRegionButton> atlasOceanButtons = new();
         private readonly List<PlayerMarker> atlasMarkers = new();
+
+        // Keeps each hideout's details after its node leaves the screen and loses its tooltip.
+        private readonly Dictionary<StdTuple2D<int>, AtlasPlayerHideout> atlasPlayerHideouts = new();
         private int atlasMapCacheFrameCounter = int.MaxValue;
         private int cachedAtlasMapCount = -1;
         private IntPtr atlasCanvas;
@@ -510,6 +515,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.RightPanel.Address = IntPtr.Zero;
             this.ChatParent.Address = IntPtr.Zero;
             this.atlasMaps.Clear();
+            this.atlasPlayerHideouts.Clear();
             this.atlasMapCacheFrameCounter = int.MaxValue;
             this.cachedAtlasMapCount = -1;
             this.SkillTreeNodesUiElements.Clear();
@@ -874,7 +880,24 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             return true;
         }
 
-        private static AtlasMapNode? ReadAtlasMapNode(
+        private AtlasPlayerHideout? ReadAtlasPlayerHideout(IntPtr nodeAddr, string mapId, StdTuple2D<int> gridPosition)
+        {
+            if (!AtlasPlayerHideout.IsPlayerHideoutId(mapId))
+            {
+                return null;
+            }
+
+            var reader = Core.Process.Handle;
+            if (reader.TryReadMemory<StdWString>(nodeAddr + AtlasNodeTooltipOffset, out var tooltip) &&
+                AtlasPlayerHideout.Parse(reader.ReadStdWString(tooltip)) is { } hideout)
+            {
+                this.atlasPlayerHideouts[gridPosition] = hideout;
+            }
+
+            return this.atlasPlayerHideouts.GetValueOrDefault(gridPosition);
+        }
+
+        private AtlasMapNode? ReadAtlasMapNode(
             int index,
             UiElementBase nodeUi,
             Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> connections)
@@ -931,7 +954,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                 badgeAddresses,
                 contentTokens,
                 badgeContentIds,
-                connections.TryGetValue(gridPosition, out var connected) ? connected : []);
+                connections.TryGetValue(gridPosition, out var connected) ? connected : [],
+                this.ReadAtlasPlayerHideout(nodeAddr, mapId, gridPosition));
         }
 
         private static string BuildAtlasNodeLayoutReport(AtlasMapNode map)
@@ -942,6 +966,11 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
                               $"state={map.State} rawStatus=0x{map.RawStatus:X2}");
 
             var reader = Core.Process.Handle;
+            if (reader.TryReadMemory<StdWString>(map.Address + AtlasNodeTooltipOffset, out var tooltip))
+            {
+                result.AppendLine($"tooltip={reader.ReadStdWString(tooltip)}");
+            }
+
             AppendAtlasHexDump(result, "node", map.Address, 0x280, 0x110);
 
             if (reader.TryReadMemory<IntPtr>(map.Address + AtlasNodeWorldAreaOffset, out var worldArea) &&

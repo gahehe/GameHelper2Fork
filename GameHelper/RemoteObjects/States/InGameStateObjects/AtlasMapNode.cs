@@ -28,7 +28,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             IReadOnlyList<IntPtr> badgeAddresses,
             IReadOnlyList<uint> contentTokens,
             IReadOnlyList<uint> badgeContentIds,
-            IReadOnlyList<StdTuple2D<int>> connectedGridPositions)
+            IReadOnlyList<StdTuple2D<int>> connectedGridPositions,
+            AtlasPlayerHideout? playerHideout)
         {
             this.Index = index;
             this.Address = address;
@@ -46,6 +47,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.Effects = new ReadOnlyCollection<AtlasMapNodeEffect>(contentTokens
                 .Select(token => KnownEffects.GetValueOrDefault(token & 0xFFFFu)).OfType<AtlasMapNodeEffect>().ToList());
             this.ConnectedGridPositions = new ReadOnlyCollection<StdTuple2D<int>>(new List<StdTuple2D<int>>(connectedGridPositions));
+            this.PlayerHideout = playerHideout;
         }
 
         /// <summary>
@@ -146,6 +148,15 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     Gets connected Atlas grid positions read from the Atlas connection data, when available.
         /// </summary>
         public IReadOnlyList<StdTuple2D<int>> ConnectedGridPositions { get; }
+
+        /// <summary>Gets a value indicating whether this node is another player's hideout.</summary>
+        public bool IsPlayerHideout => AtlasPlayerHideout.IsPlayerHideoutId(this.MapId);
+
+        /// <summary>
+        ///     Gets the reward details of another player's hideout, or null when this is not one or the
+        ///     game has not rendered the node yet.
+        /// </summary>
+        public AtlasPlayerHideout? PlayerHideout { get; }
 
         // Content-token / badge model reverse-engineered and verified live for PoE2 0.5.x by
         // yokkenUA while developing Atlas; retained here with credit because these two stores are
