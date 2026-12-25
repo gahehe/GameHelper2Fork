@@ -81,14 +81,9 @@ namespace GameHelper.RemoteObjects.States
             this.CurrentAreaInstance.Address = data.AreaInstanceData;
             this.CurrentWorldInstance.Address = data.WorldData;
 
-            Core.GHSettings.EnableControllerMode = data.UiRootStructPtr == IntPtr.Zero;
-            var uiManagerPtr = Core.GHSettings.EnableControllerMode
-                ? data.GamepadUiRootStructPtr
-                : data.UiRootStructPtr;
-
-            var uiRootStruct = reader.ReadMemory<UiRootStruct>(uiManagerPtr);
+            var uiRootStruct = reader.ReadMemory<UiRootStruct>(data.UiRootStructPtr);
             this.uiRootAddress = uiRootStruct.UiRootPtr;
-            this.GameUi.Address = uiManagerPtr;
+            this.GameUi.Address = data.UiRootStructPtr;
 
             this.MouseOverEntity.Address = this.ReadMouseOverEntityAddress(reader, data.MouseOverHostPtr);
         }

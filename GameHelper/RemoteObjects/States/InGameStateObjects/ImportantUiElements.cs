@@ -38,6 +38,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private static readonly int[] WorldMapPanelChildPath = { 23, 0 };
         private static readonly int[] LargeMapViewportChildPath = { 6, 0 };
         private static readonly int[] MiniMapViewportChildPath = { 6, 1 };
+        private static readonly int[] ControllerLargeMapViewportChildPath = { 2, 1 };
+        private static readonly int[] ControllerMiniMapViewportChildPath = { 2, 2 };
         private static readonly int[] PassiveSkillTreeNodesChildPath = { 25, 2 };
         private static readonly int[] Act1PanelChildPath = { 23, 0, 0 };
         private static readonly int[] Act2PanelChildPath = { 23, 0, 1 };
@@ -527,9 +529,16 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.UpdateParentsCache();
             var reader = Core.Process.Handle;
             var data1 = reader.ReadMemory<ImportantUiElementsOffsets>(Core.GHSettings.IsTaiwanClient ? this.Address - 0x08 : this.Address);
+
+            // Both input modes share one GameUi pointer. The controller UI has no children under
+            // the KB/M map parent and keeps its map viewports under a different child.
+            Core.GHSettings.EnableControllerMode =
+                ResolveChildAddress(this.Address, MiniMapViewportChildPath) == IntPtr.Zero &&
+                ResolveChildAddress(this.Address, ControllerMiniMapViewportChildPath) != IntPtr.Zero;
             if (Core.GHSettings.EnableControllerMode)
             {
-                this.UpdateMapAddresses();
+                this.LargeMap.Address = ResolveChildAddress(this.Address, ControllerLargeMapViewportChildPath);
+                this.MiniMap.Address = ResolveChildAddress(this.Address, ControllerMiniMapViewportChildPath);
                 this.UpdateWorldMapPanelAddresses();
                 if (this.IsCoopMode())
                 {
@@ -547,7 +556,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             }
             else
             {
-                this.UpdateMapAddresses();
+                this.LargeMap.Address = ResolveChildAddress(this.Address, LargeMapViewportChildPath);
+                this.MiniMap.Address = ResolveChildAddress(this.Address, MiniMapViewportChildPath);
                 this.UpdateWorldMapPanelAddresses();
                 this.LeftPanel.Address = ValidUiElementOrZero(data1.LeftPanelPtr);
                 this.RightPanel.Address = ValidUiElementOrZero(data1.RightPanelPtr);
@@ -567,12 +577,6 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             this.GemcuttingPanel.Address = ResolveChildAddress(this.Address, GemcuttingPanelChildPath);
             this.SupportGemcuttingPanel.Address = ResolveChildAddress(this.Address, SupportGemcuttingPanelChildPath);
             this.UpdateAtlasMapData();
-        }
-
-        private void UpdateMapAddresses()
-        {
-            this.LargeMap.Address = ResolveChildAddress(this.Address, LargeMapViewportChildPath);
-            this.MiniMap.Address = ResolveChildAddress(this.Address, MiniMapViewportChildPath);
         }
 
         private void UpdateWorldMapPanelAddresses()
