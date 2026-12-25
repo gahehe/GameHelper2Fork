@@ -106,6 +106,12 @@ namespace GameHelper
         /// </summary>
         public static void Initialize()
         {
+            if (AutoUpdater.IsReleaseBuild)
+            {
+                version = AutoUpdater.CurrentTag;
+                return;
+            }
+
             try
             {
                 var versionInfo = FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location);

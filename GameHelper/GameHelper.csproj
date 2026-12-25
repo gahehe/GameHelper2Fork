@@ -39,6 +39,11 @@
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
   </ItemGroup>
 
+  <!-- Release tag the overlay compares with GitHub releases. Set by create_release.bat. -->
+  <ItemGroup Condition="'$(ReleaseTag)' != ''">
+    <AssemblyMetadata Include="ReleaseTag" Value="$(ReleaseTag)" />
+  </ItemGroup>
+
   <ItemGroup>
     <EmbeddedResource Include="Data\WorldAreaNames.tsv" />
     <EmbeddedResource Include="Data\WorldAreaTags.json" />

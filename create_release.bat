@@ -41,7 +41,7 @@ if errorlevel 1 (
 
 echo === Building solution (Release) ===
 pushd "%WORKTREE%"
-dotnet build GameOverlay.sln -c Release
+dotnet build GameOverlay.sln -c Release "-p:ReleaseTag=%REF%"
 if errorlevel 1 (
     echo ERROR: Build failed.
     popd
@@ -70,6 +70,17 @@ if errorlevel 1 (
     echo ERROR: Failed to stage files.
     git -C "%ROOT%" worktree remove --force "%WORKTREE%" >nul 2>&1
     exit /b 1
+)
+
+REM Describe the customizable files so updates can keep what the user changed.
+REM Refs older than this feature do not have it.
+if exist "%WORKTREE%\Launcher\ReleaseManifest.cs" (
+    dotnet "%STAGE%\GameHelper\Launcher.dll" --create-manifest "%STAGE%\GameHelper"
+    if errorlevel 1 (
+        echo ERROR: Failed to create the release manifest.
+        git -C "%ROOT%" worktree remove --force "%WORKTREE%" >nul 2>&1
+        exit /b 1
+    )
 )
 
 powershell -NoProfile -Command "Compress-Archive -Path '%STAGE%\GameHelper' -DestinationPath '%ZIPPATH%' -Force"

@@ -75,6 +75,11 @@ namespace GameHelper.Settings
         public bool HideSettingWindowOnStart = false;
 
         /// <summary>
+        ///     Gets a value indicating whether to periodically check GitHub for a new release.
+        /// </summary>
+        public bool CheckForUpdates = true;
+
+        /// <summary>
         ///     Gets the language used by the main overlay UI.
         /// </summary>
         public OverlayLanguage UiLanguage = OverlayLanguage.English;

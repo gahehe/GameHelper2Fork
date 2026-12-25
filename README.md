@@ -151,6 +151,16 @@ When asked to "create a new release with version vX.Y.Z", use this procedure:
    creates `GameHelper2_vX.Y.Z.zip` and that the archive contains a top-level
    `GameHelper` folder.
 
+The overlay checks the latest release of `gahehe/GameHelper2Fork` and offers it
+when its tag is newer than the tag the running build was made from. For this to work:
+
+- Name the tag `vX.Y.Z` or `<game version>-vX.Y.Z`, for example `1.0-v1.0.9`.
+- Build the archive with `create_release.bat <tag>`, which stamps the tag into
+  the build. Builds without a tag never check for updates.
+  It also writes `release-files.json`, which updates need to keep the changes
+  users made to released files (Radar POIs, JSON files, translations, icons).
+- Attach the zip to the GitHub release.
+
 Creating the commit and tags is local only; pushing the commit, tags, or release
 artifact requires a separate explicit request.
 

@@ -37,6 +37,7 @@ namespace GameHelper
             OverlayKiller.InitializeCoroutines();
             NearbyVisualization.InitializeCoroutines();
             KrangledPassiveDetector.InitializeCoroutines();
+            UpdateNotification.InitializeCoroutines();
         }
 
         /// <summary>
