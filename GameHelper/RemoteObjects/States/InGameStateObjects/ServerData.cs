@@ -7,6 +7,7 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
     using System;
     using System.Collections.Generic;
     using Coroutine;
+    using GameOffsets.Natives;
     using GameOffsets.Objects.States.InGameState;
     using ImGuiNET;
     using RemoteEnums;
@@ -30,6 +31,15 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             //Core.CoroutinesRegistrar.Add(CoroutineHandler.Start(
             //    this.OnTimeTick(), "[ServerData] Update ServerData", int.MaxValue - 3));
         }
+
+        /// <summary>
+        ///     Gets the league name of the current character, read from memory on every call.
+        ///     Empty when it is not available.
+        /// </summary>
+        public string League => this.Address == IntPtr.Zero
+            ? string.Empty
+            : Core.Process.Handle.ReadStdWString(
+                Core.Process.Handle.ReadMemory<StdWString>(this.Address + ServerDataOffsets.LeagueName));
 
         /// <summary>
         ///     Gets an object that points to the flask inventory.

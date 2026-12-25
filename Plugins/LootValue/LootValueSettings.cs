@@ -55,8 +55,8 @@ namespace LootValue
         /// <summary>Price source: <see cref="PoeNinjaPriceFetcher.SourcePoeNinja"/> or <see cref="PoeNinjaPriceFetcher.SourcePoe2Scout"/>.</summary>
         public int PriceSource = PoeNinjaPriceFetcher.SourcePoe2Scout;
 
-        /// <summary>PoE2 league name for price lookups.</summary>
-        public string League = "Forbidden Rites";
+        /// <summary>PoE2 league name for price lookups. Empty follows the current character's league.</summary>
+        public string League = string.Empty;
 
         /// <summary>Version marker for one-time default-league migrations.</summary>
         public int? LeagueMigrationVersion;

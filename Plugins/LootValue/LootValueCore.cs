@@ -36,13 +36,12 @@ namespace LootValue
         public override int ConflictPriority => 100;
 
         private const string ItemPathPrefix = "Metadata/Items";
-        private const string PreviousDefaultLeague = "Runes of Aldur";
-        private const string CurrentDefaultLeague = "Forbidden Rites";
-        private const int CurrentLeagueMigrationVersion = 1;
+        private static readonly string[] PreviousDefaultLeagues = { "Runes of Aldur", "Forbidden Rites" };
+        private const int CurrentLeagueMigrationVersion = 2;
         // PoE 0.5.5 shifted the UiElement tail (including the slot item pointer) by -0x18.
         private const int UiElementItemAddressOffset = 0x4E0;
         private static readonly int[] CurrencyExchangeRootPath = { 114, 20, 6 };
-        private static readonly int[] RitualRewardGridPath = { 76, 13 };
+        private static readonly int[] RitualRewardGridPath = { 80, 13 };
 
         private readonly List<LootLabel> cachedLabels = new();
         private readonly RunestoneOverlay runestones = new();
@@ -83,6 +82,8 @@ namespace LootValue
         private DateTime nextSlotScanUtc = DateTime.MinValue;
         private readonly List<ExchangePriceLabel> cachedExchangeLabels = new();
         private DateTime nextExchangeScanUtc = DateTime.MinValue;
+        private string detectedLeague = string.Empty;
+        private DateTime nextLeagueReadUtc = DateTime.MinValue;
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
 
@@ -113,20 +114,20 @@ namespace LootValue
                 this.SaveSettings();
             }
 
-            PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
+            PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.ResolveLeague(), this.Settings.RefreshIntervalMin);
             PoeNinjaPriceFetcher.Initialize(this.DllDirectory);
         }
 
         private bool TryMigrateLeagueDefault()
         {
-            if (this.Settings.LeagueMigrationVersion.HasValue)
+            if (this.Settings.LeagueMigrationVersion >= CurrentLeagueMigrationVersion)
             {
                 return false;
             }
 
-            if (string.Equals(this.Settings.League, PreviousDefaultLeague, StringComparison.OrdinalIgnoreCase))
+            if (PreviousDefaultLeagues.Contains(this.Settings.League, StringComparer.OrdinalIgnoreCase))
             {
-                this.Settings.League = CurrentDefaultLeague;
+                this.Settings.League = string.Empty;
             }
 
             this.Settings.LeagueMigrationVersion = CurrentLeagueMigrationVersion;
@@ -276,11 +277,11 @@ namespace LootValue
                         PoeNinjaPriceFetcher.ActiveSourceName));
             }
 
-            ImGui.InputText(this.PluginText.Label("settings.league", "League", "LootValueLeague"), ref this.Settings.League, 64);
+            this.DrawLeagueSelector();
             ImGui.SliderInt(this.PluginText.Label("settings.refresh_interval", "Refresh interval (min)", "LootValueRefreshInterval"), ref this.Settings.RefreshIntervalMin, 1, 120);
             if (ImGui.Button(this.PluginText.Label("button.refresh_prices_now", "Refresh prices now", "LootValueRefreshPricesNow")))
             {
-                PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
+                PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.ResolveLeague(), this.Settings.RefreshIntervalMin);
                 PoeNinjaPriceFetcher.ForceRefresh(this.DllDirectory, ignoreCooldown: true);
             }
 
@@ -305,12 +306,74 @@ namespace LootValue
             }
         }
 
+        private void DrawLeagueSelector()
+        {
+            PoeNinjaPriceFetcher.RefreshLeaguesIfNeeded();
+            var autoLeague = this.ResolveAutoLeague();
+            var autoText = autoLeague.Length > 0
+                ? this.PluginText.F("settings.league.auto", "Auto ({0})", autoLeague)
+                : this.PluginText.T("settings.league.auto_pending", "Auto (detecting...)");
+            var isAuto = string.IsNullOrWhiteSpace(this.Settings.League);
+            if (!ImGui.BeginCombo(
+                    this.PluginText.Label("settings.league", "League", "LootValueLeague"),
+                    isAuto ? autoText : this.Settings.League))
+            {
+                return;
+            }
+
+            if (ImGui.Selectable($"{autoText}##LootValueLeagueAuto", isAuto))
+            {
+                this.Settings.League = string.Empty;
+            }
+
+            foreach (var league in PoeNinjaPriceFetcher.CurrentLeagues)
+            {
+                if (ImGui.Selectable(league, string.Equals(league, this.Settings.League, StringComparison.OrdinalIgnoreCase)))
+                {
+                    this.Settings.League = league;
+                }
+            }
+
+            ImGui.EndCombo();
+        }
+
+        private string ResolveLeague() =>
+            string.IsNullOrWhiteSpace(this.Settings.League) ? this.ResolveAutoLeague() : this.Settings.League;
+
+        /// <summary>League of the current character, else the current softcore league, else empty.</summary>
+        private string ResolveAutoLeague()
+        {
+            var now = DateTime.UtcNow;
+            if (now >= this.nextLeagueReadUtc)
+            {
+                this.nextLeagueReadUtc = now.AddSeconds(2);
+                var name = Core.States.InGameStateObject.CurrentAreaInstance.ServerDataObject.League;
+
+                // A stale offset can read as garbage, so only accept names made of ordinary characters.
+                if (name.Length is >= 3 and <= 64 &&
+                    name.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '\'' or '-' or '(' or ')'))
+                {
+                    this.detectedLeague = name;
+                }
+            }
+
+            var leagues = PoeNinjaPriceFetcher.CurrentLeagues;
+            if (this.detectedLeague.Length > 0 &&
+                (leagues.Count == 0 || leagues.Contains(this.detectedLeague, StringComparer.OrdinalIgnoreCase)))
+            {
+                return this.detectedLeague;
+            }
+
+            return PoeNinjaPriceFetcher.DefaultLeague;
+        }
+
         /// <inheritdoc/>
         public override void DrawUI()
         {
             if (Core.States.GameCurrentState != GameStateTypes.InGameState) return;
 
-            PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.Settings.League ?? string.Empty, this.Settings.RefreshIntervalMin);
+            PoeNinjaPriceFetcher.RefreshLeaguesIfNeeded();
+            PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.ResolveLeague(), this.Settings.RefreshIntervalMin);
             PoeNinjaPriceFetcher.RefreshIfNeeded();
 
             if (this.Settings.DiagnosticsMode)

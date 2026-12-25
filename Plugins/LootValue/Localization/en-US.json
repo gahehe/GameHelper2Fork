@@ -37,6 +37,8 @@
   "settings.hide_slot_prices_on_hover": "Hide item-panel values while hovering an item",
   "settings.jitter_filter": "Jitter filter (lower=stronger, no lag)",
   "settings.league": "League",
+  "settings.league.auto": "Auto ({0})",
+  "settings.league.auto_pending": "Auto (detecting...)",
   "settings.min_value_to_show": "Min value to show (ex)",
   "settings.refresh_interval": "Refresh interval (min)",
   "settings.rescan_interval": "Rescan interval (ms)",

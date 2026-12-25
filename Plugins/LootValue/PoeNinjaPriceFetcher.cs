@@ -73,6 +73,9 @@ namespace LootValue
             "weapon", "armour", "accessory", "flask", "jewel", "map", "sanctum",
         };
 
+        // poe2scout only flags the challenge leagues as current.
+        private static readonly string[] PermanentLeagues = { "Standard", "Hardcore" };
+
         private static readonly string[] NinjaExchangeTypes =
         {
             "Ritual", "Currency", "Runes", "Idols", "Essences", "Fragments", "Abyss", "Breach",
@@ -121,11 +124,17 @@ namespace LootValue
         private static DateTime lastFetchTime = DateTime.MinValue;
         private static int configuredSource = SourcePoe2Scout;
         private static int activeSource = SourcePoe2Scout;
-        private static string configuredLeague = "Forbidden Rites";
+        private static string configuredLeague = string.Empty;
+        private static int leagueVersion;
+        private static string[] currentLeagues = Array.Empty<string>();
+        private static bool isFetchingLeagues;
+        private static DateTime nextLeagueListUtc = DateTime.MinValue;
         private static int configuredRefreshMinutes = 5;
         private static double chaosPerDivine = 12.0;
         private static double chaosPerExalted = 0.1;
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan LeagueListInterval = TimeSpan.FromHours(1);
+        private static readonly TimeSpan LeagueListRetryInterval = TimeSpan.FromMinutes(1);
 
         public static double DivineToExaltedRate { get; private set; } = 80.0;
         public static int LoadedItemCount { get; private set; }
@@ -134,6 +143,13 @@ namespace LootValue
         public static bool IsFailingOver => isFailingOver;
         public static bool IsUsingFallback => activeSource != configuredSource;
         public static string ActiveSourceName => SourceName(activeSource);
+
+        /// <summary>Leagues that can be priced right now, challenge leagues first. Empty until loaded.</summary>
+        public static IReadOnlyList<string> CurrentLeagues => currentLeagues;
+
+        /// <summary>Current softcore league, or empty until the league list is loaded.</summary>
+        public static string DefaultLeague =>
+            currentLeagues.FirstOrDefault(name => !name.StartsWith("HC ", StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
 
         private static HttpClient CreateHttpClient()
         {
@@ -213,22 +229,84 @@ namespace LootValue
         public static void Configure(int priceSource, string league, int refreshIntervalMinutes)
         {
             var normalizedSource = priceSource == SourcePoeNinja ? SourcePoeNinja : SourcePoe2Scout;
-            var normalizedLeague = string.IsNullOrWhiteSpace(league) ? "Forbidden Rites" : league.Trim();
-            if (normalizedSource != configuredSource ||
-                !string.Equals(normalizedLeague, configuredLeague, StringComparison.OrdinalIgnoreCase))
+            var normalizedLeague = league.Trim();
+            var leagueChanged = !string.Equals(normalizedLeague, configuredLeague, StringComparison.OrdinalIgnoreCase);
+            if (normalizedSource != configuredSource || leagueChanged)
             {
                 activeSource = normalizedSource;
             }
 
             configuredSource = normalizedSource;
-            configuredLeague = normalizedLeague;
             configuredRefreshMinutes = Math.Max(1, refreshIntervalMinutes);
+            if (!leagueChanged) return;
+
+            // Drop the old league's prices right away and make any fetch still running for it stale.
+            lock (Gate)
+            {
+                configuredLeague = normalizedLeague;
+                leagueVersion++;
+                flatPricesChaos = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                uniqueListingsByName = new Dictionary<string, List<UniquePriceListing>>(StringComparer.OrdinalIgnoreCase);
+                pathBasenameToItemName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                LoadedItemCount = 0;
+                lastFetchTime = DateTime.MinValue;
+            }
+
+            if (pluginDir.Length > 0) LoadCacheOrFetch();
+        }
+
+        /// <summary>Reloads the league list in the background when it is missing or old.</summary>
+        public static void RefreshLeaguesIfNeeded()
+        {
+            if (isFetchingLeagues || DateTime.UtcNow < nextLeagueListUtc) return;
+            isFetchingLeagues = true;
+            Task.Run(FetchLeaguesAsync);
+        }
+
+        private static async Task FetchLeaguesAsync()
+        {
+            var retryIn = LeagueListRetryInterval;
+            try
+            {
+                var json = await TryGetStringAsync($"{ScoutApiBaseUrl}/Leagues", new ProviderFetchState()).ConfigureAwait(false);
+                var leagues = json == null ? null : ParseScoutLeagues(json);
+                if (leagues == null) return;
+
+                var names = leagues
+                    .Select(league => (
+                        Name: league["Value"]?.ToString() ?? string.Empty,
+                        IsCurrent: league["IsCurrent"]?.Value<bool?>() == true))
+                    .Where(league => league.Name.Length > 0 &&
+                                     (league.IsCurrent || PermanentLeagues.Contains(league.Name, StringComparer.OrdinalIgnoreCase)))
+                    .OrderByDescending(league => league.IsCurrent)
+                    .Select(league => league.Name)
+                    .ToArray();
+                if (names.Length == 0) return;
+
+                currentLeagues = names;
+                retryIn = LeagueListInterval;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LootValue] Failed to read the league list: {ex.Message}");
+            }
+            finally
+            {
+                nextLeagueListUtc = DateTime.UtcNow + retryIn;
+                isFetchingLeagues = false;
+            }
         }
 
         public static void Initialize(string pluginDirectory)
         {
             pluginDir = pluginDirectory;
             cacheFilePath = Path.Combine(pluginDirectory, "price_cache.json");
+            LoadCacheOrFetch();
+        }
+
+        private static void LoadCacheOrFetch()
+        {
+            if (configuredLeague.Length == 0) return;
 
             if (TryLoadCacheFromDisk())
             {
@@ -625,7 +703,7 @@ namespace LootValue
 
         private static void StartFetch()
         {
-            if (isFetching) return;
+            if (isFetching || configuredLeague.Length == 0) return;
             isFailingOver = false;
             isFetching = true;
             Task.Run(FetchPricesAsync);
@@ -641,6 +719,7 @@ namespace LootValue
                 double divChaos = chaosPerDivine;
                 double exChaos = chaosPerExalted;
                 var source = activeSource;
+                var version = leagueVersion;
 
                 var result = await FetchProviderAsync(
                     source, flat, uniques, pathNames, divChaos, exChaos).ConfigureAwait(false);
@@ -670,6 +749,8 @@ namespace LootValue
 
                 lock (Gate)
                 {
+                    if (version != leagueVersion) return;
+
                     flatPricesChaos = flat;
                     uniqueListingsByName = uniques;
                     pathBasenameToItemName = pathNames;
@@ -801,13 +882,7 @@ namespace LootValue
                 var json = await TryGetStringAsync($"{ScoutApiBaseUrl}/Leagues", health).ConfigureAwait(false);
                 if (json != null)
                 {
-                    var token = ParseScoutResponse(json);
-                    var leagues = token as JArray;
-                    if (leagues == null && token is JObject root)
-                    {
-                        leagues = root["value"] as JArray ?? root["Value"] as JArray;
-                    }
-
+                    var leagues = ParseScoutLeagues(json);
                     if (leagues == null) return new RatePair(divChaos, exChaos);
 
                     foreach (var league in leagues)
@@ -856,6 +931,12 @@ namespace LootValue
             catch { }
 
             return new RatePair(divChaos, exChaos);
+        }
+
+        private static JArray? ParseScoutLeagues(string json)
+        {
+            var token = ParseScoutResponse(json);
+            return token as JArray ?? (token as JObject)?["value"] as JArray ?? (token as JObject)?["Value"] as JArray;
         }
 
         private static JToken ParseScoutResponse(string json)

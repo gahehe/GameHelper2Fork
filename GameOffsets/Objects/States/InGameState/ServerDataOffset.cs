@@ -7,6 +7,10 @@ namespace GameOffsets.Objects.States.InGameState
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct ServerDataOffsets
     {
+        // StdWString, current league name as used by poe2scout and poe.ninja. Read on its own
+        // so the struct stays small.
+        public const int LeagueName = 0x22E0;
+
         [FieldOffset(0x48)] public StdVector PlayerServerDataPtr;
     }
     
