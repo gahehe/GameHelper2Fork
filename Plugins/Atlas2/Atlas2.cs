@@ -7,6 +7,7 @@
     using GameHelper.RemoteObjects.UiElement;
     using GameHelper.Utils;
     using GameOffsets.Natives;
+    using GameOffsets.Objects.UiElement;
     using ImGuiNET;
     using Newtonsoft.Json;
     using System;
@@ -33,6 +34,12 @@
         private const int ChannelLines = 1;
         private const int ChannelDots = 2;
         private const int ChannelLabels = 3;
+
+        // GameUi > world map > map window > content > enemy army grid.
+        private static readonly int[] MissionEnemyGridPath = [23, 20, 1, 25];
+
+        // Pointer in GameUi to the Conqueror army panel. Its child index changes between sessions.
+        private const int TroopSetupPanelOffset = 0xA10;
 
         private string SettingPathname => Path.Join(DllDirectory, "config", "settings.txt");
         private string NewGroupName = string.Empty;
@@ -382,6 +389,9 @@
 
             var atlasUi = Core.States.InGameStateObject.GameUi.Atlas;
             if (atlasUi.Address == IntPtr.Zero || !atlasUi.IsVisible)
+                return;
+
+            if (IsMissionWindowOpen() || IsTroopSetupOpen())
                 return;
 
             // The GameHelper Data Visualization entry GameUi.Atlas already resolves the atlas
@@ -1311,6 +1321,28 @@
         {
             return Core.States.InGameStateObject.GameUi.RightPanel.IsVisible;
         }
+
+        /// <summary>
+        ///     Checks for the enemy army grid that the map window of a Conqueror mission shows.
+        /// </summary>
+        private static bool IsMissionWindowOpen()
+        {
+            var address = Core.States.InGameStateObject.GameUi.Address;
+            foreach (var index in MissionEnemyGridPath)
+            {
+                address = Read<UiElement>(address).GetChildAddress(index);
+                if (!IsShown(address))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsTroopSetupOpen() =>
+            IsShown(Read<IntPtr>(Core.States.InGameStateObject.GameUi.Address + TroopSetupPanelOffset));
+
+        private static bool IsShown(IntPtr element) =>
+            element != IntPtr.Zero && UiElementBaseFuncs.IsVisibleChecker(Read<UiElement>(element).Flags);
 
         private static void CategorizeContents(IEnumerable<string> raws,
             Dictionary<string, ContentInfo> tagMap,
