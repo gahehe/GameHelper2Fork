@@ -11,6 +11,7 @@ namespace LootValue
     using System.Linq;
     using System.Numerics;
     using System.Reflection;
+    using System.Runtime.InteropServices;
     using System.Text.RegularExpressions;
     using GameHelper;
     using GameHelper.Plugin;
@@ -47,6 +48,18 @@ namespace LootValue
         private readonly RunestoneOverlay runestones = new();
         private readonly Dictionary<uint, Tracked> trackWorld = new();
         private DateTime nextRecomputeUtc = DateTime.MinValue;
+
+        private const int ValuableListMaxRows = 15;
+        private const int MaterialStackMinCount = 3;
+
+        // Grid distances for the arrow: one head up to near, two up to mid, three beyond (the bubble is 150).
+        private const float NearDistance = 40f;
+        private const float MidDistance = 80f;
+        private static readonly HashSet<string> IgnoredStackNames = new(StringComparer.OrdinalIgnoreCase) { "Gold", "Scroll of Wisdom" };
+        private static readonly PlateStyle LowestPlateStyle = new(Rgba(255, 236, 160), Rgba(255, 236, 160), Rgba(0, 0, 0, 240), false);
+        private readonly List<ValuableDrop> cachedValuableDrops = new();
+        private DateTime nextValuableScanUtc = DateTime.MinValue;
+        private DateTime settingsDrawnUtc = DateTime.MinValue;
 
         private readonly List<string> diagSamples = new();
         private string diagSummary = string.Empty;
@@ -173,6 +186,8 @@ namespace LootValue
             this.trackWorld.Clear();
             this.trackTag.Clear();
             this.nextRecomputeUtc = DateTime.MinValue;
+            this.cachedValuableDrops.Clear();
+            this.nextValuableScanUtc = DateTime.MinValue;
             this.nextTagScanUtc = DateTime.MinValue;
             this.handleObj = null;
             this.uiParentsObj = null;
@@ -210,12 +225,19 @@ namespace LootValue
         /// <inheritdoc/>
         public override void DrawSettings()
         {
+            this.settingsDrawnUtc = DateTime.UtcNow;
             ImGui.Checkbox(this.PluginText.Label("settings.show_overlay", "Show value over ground items", "LootValueShowOverlay"), ref this.Settings.ShowOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.anchor_to_loot_tags", "Anchor to loot labels (no overlap when items pile up)", "LootValueAnchorToLootTags"), ref this.Settings.AnchorToLootTags);
             ImGui.Checkbox(this.PluginText.Label("settings.show_stash_overlay", "Show value over stash items", "LootValueShowStashOverlay"), ref this.Settings.ShowStashOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_inventory_overlay", "Show value over inventory items", "LootValueShowInventoryOverlay"), ref this.Settings.ShowInventoryOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_ritual_overlay", "Show value over Ritual rewards", "LootValueShowRitualOverlay"), ref this.Settings.ShowRitualOverlay);
             ImGui.Checkbox(this.PluginText.Label("settings.show_currency_exchange_overlay", "Show owned-stack values in Currency Exchange", "LootValueShowCurrencyExchangeOverlay"), ref this.Settings.ShowCurrencyExchangeOverlay);
+            ImGui.Separator();
+            ImGui.Text(this.PluginText.T("section.valuable_list", "Valuable item list"));
+            ImGui.Checkbox(this.PluginText.Label("settings.valuable_list_show", "List valuable ground items with a direction arrow", "LootValueShowValuableList"), ref this.Settings.ShowValuableList);
+            ImGui.SliderFloat(this.PluginText.Label("settings.valuable_list_min_value", "List min value (ex)", "LootValueValuableListMinValue"), ref this.Settings.ValuableListMinEx, 0f, 200f, "%.1f");
+            ImGui.SliderFloat(this.PluginText.Label("settings.valuable_list_top", "List vertical position (%)", "LootValueValuableListTop"), ref this.Settings.ValuableListTopPercent, 0f, 90f, "%.0f");
+            ImGui.SliderFloat(this.PluginText.Label("settings.valuable_list_font_size", "List font size", "LootValueValuableListFontSize"), ref this.Settings.ValuableListFontSize, 8f, 48f, "%.0f");
             ImGui.Separator();
             ImGui.Text(this.PluginText.T("section.runestones", "Runestones"));
             ImGui.Checkbox(this.PluginText.Label("settings.show_runestone_labels", "Show price on each Runeshape line", "LootValueShowRunestoneLabels"), ref this.Settings.ShowRunestoneLabels);
@@ -382,12 +404,18 @@ namespace LootValue
                 this.DrawDiagnosticsWindow();
             }
 
+            var now = DateTime.UtcNow;
+            if (this.Settings.ShowValuableList &&
+                (!this.Settings.HideWhenGameInBackground || IsGameOrOverlayForeground()))
+            {
+                this.DrawValuableList(now);
+            }
+
             if (this.Settings.HideWhenGameInBackground && !Core.Process.Foreground)
             {
                 return;
             }
 
-            var now = DateTime.UtcNow;
             if (this.Settings.ShowOverlay && this.Settings.AnchorToLootTags)
             {
                 if (this.EnsureReflection())
@@ -443,7 +471,7 @@ namespace LootValue
                 var item = ReadFreshItem(worldItem.ItemEntityAddress);
                 if (item == null) continue;
 
-                if (!this.TryPriceItem(item, out var valueEx, out var label)) continue;
+                if (!this.TryPriceItem(item, out var valueEx, out var label, out _)) continue;
                 if (valueEx < this.Settings.MinValueEx) continue;
 
                 var highlight = valueEx >= this.Settings.HighlightMinEx;
@@ -489,6 +517,207 @@ namespace LootValue
                 var textWidth = ImGui.CalcTextSize(label.Text).X * (fontSize / baseSize);
                 var pos = new Vector2(screen.X - (textWidth / 2f), screen.Y + this.Settings.OffsetY);
                 this.DrawValueLabel(fg, font, baseSize, pos, label.Text, label.Color, label.Highlight);
+            }
+        }
+
+        private static bool IsGameOrOverlayForeground()
+        {
+            if (Core.Process.Foreground) return true;
+            _ = GetWindowThreadProcessId(GetForegroundWindow(), out var processId);
+            return processId == Environment.ProcessId;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
+
+        /// <summary>Re-reads + reprices the ground items inside the network bubble, most valuable first; throttled.</summary>
+        private void ScanValuableDrops()
+        {
+            this.cachedValuableDrops.Clear();
+
+            var area = Core.States.InGameStateObject.CurrentAreaInstance;
+            foreach (var entity in area.AwakeEntities.Values)
+            {
+                // Entities that left the bubble stay in AwakeEntities with IsValid = false.
+                if (!entity.IsValid) continue;
+                if (!entity.TryGetComponent<WorldItem>(out var worldItem) || worldItem.ItemEntityAddress == IntPtr.Zero) continue;
+                if (!entity.TryGetComponent<Render>(out var render)) continue;
+
+                var item = ReadFreshItem(worldItem.ItemEntityAddress);
+                if (item == null) continue;
+
+                string text;
+                if (this.TryPriceItem(item, out var valueEx, out _, out var displayName) &&
+                    valueEx >= this.Settings.ValuableListMinEx)
+                {
+                    text = displayName;
+                }
+                else if (TryGetMaterialStackName(item, out var stackName))
+                {
+                    text = stackName;
+                }
+                else
+                {
+                    continue;
+                }
+
+                var isUnique = item.TryGetComponent<Mods>(out var mods) && mods.Rarity == Rarity.Unique;
+                this.cachedValuableDrops.Add(new ValuableDrop(entity, render, text, valueEx, GetPlateStyle(valueEx, isUnique)));
+            }
+
+            this.cachedValuableDrops.Sort((a, b) => b.ValueEx.CompareTo(a.ValueEx));
+        }
+
+        /// <summary>Name with count for a stack of <see cref="MaterialStackMinCount"/> or more. Any stackable
+        /// item counts as currency or crafting material, except <see cref="IgnoredStackNames"/>.</summary>
+        private static bool TryGetMaterialStackName(Item item, out string name)
+        {
+            name = string.Empty;
+            if (!item.TryGetComponent<Stack>(out var stack) || stack.Count < MaterialStackMinCount) return false;
+            if (!item.TryGetComponent<Base>(out var baseComp) || string.IsNullOrWhiteSpace(baseComp.BaseItemName)) return false;
+
+            var baseName = baseComp.BaseItemName.Trim();
+            if (IgnoredStackNames.Contains(baseName)) return false;
+            name = $"{stack.Count}x {baseName}";
+            return true;
+        }
+
+        /// <summary>Loot-filter plate colors for a value: S/A/B/C/D/E currency tiers, or the pink unique tiers.</summary>
+        private static PlateStyle GetPlateStyle(double valueEx, bool isUnique)
+        {
+            if (valueEx >= 300) return new PlateStyle(Rgba(255, 0, 0), Rgba(255, 0, 0), Rgba(255, 255, 255), true);
+            if (isUnique)
+            {
+                if (valueEx >= 50) return new PlateStyle(Rgba(0, 0, 0), Rgba(255, 255, 255), Rgba(240, 40, 104, 242), true);
+                if (valueEx >= 10) return new PlateStyle(Rgba(0, 0, 0), Rgba(0, 0, 0), Rgba(255, 102, 142, 224), false);
+                return new PlateStyle(Rgba(0, 0, 0), Rgba(0, 0, 0), Rgba(255, 164, 194, 224), false);
+            }
+
+            if (valueEx >= 40) return new PlateStyle(Rgba(0, 0, 0), Rgba(255, 255, 255), Rgba(255, 66, 56, 242), true);
+            if (valueEx >= 10) return new PlateStyle(Rgba(0, 0, 0), Rgba(0, 0, 0), Rgba(255, 122, 26, 224), false);
+            if (valueEx >= 1) return new PlateStyle(Rgba(0, 0, 0), Rgba(0, 0, 0), Rgba(255, 176, 32, 224), false);
+            if (valueEx >= 0.5) return new PlateStyle(Rgba(0, 0, 0), Rgba(0, 0, 0), Rgba(255, 225, 77, 224), false);
+            return LowestPlateStyle;
+        }
+
+        private static uint Rgba(uint r, uint g, uint b, uint a = 255) => (a << 24) | (b << 16) | (g << 8) | r;
+
+        /// <summary>Draws the valuable ground items at the left screen edge, each with an arrow pointing from
+        /// the player towards the item. Sample rows stand in for an empty list while the settings are open.</summary>
+        private void DrawValuableList(DateTime now)
+        {
+            var inGame = Core.States.InGameStateObject;
+            if (now >= this.nextValuableScanUtc)
+            {
+                this.nextValuableScanUtc = now.AddMilliseconds(Math.Max(16, this.Settings.RescanIntervalMs));
+                this.ScanValuableDrops();
+            }
+
+            var fg = ImGui.GetBackgroundDrawList();
+            var font = ImGui.GetFont();
+            var baseSize = ImGui.GetFontSize();
+            var normalSize = this.Settings.ValuableListFontSize;
+            var largeSize = normalSize * 1.125f;
+            var rowHeight = largeSize + 10f;
+            var pos = new Vector2(10f, Core.Process.WindowArea.Height * this.Settings.ValuableListTopPercent / 100f);
+            var textOffset = new Vector2(rowHeight + 4f, 0f);
+
+            void DrawRow(string text, PlateStyle style, Vector2 direction, int heads)
+            {
+                DrawDirectionArrow(fg, pos, rowHeight, direction, heads, style);
+                DrawPlate(fg, font, baseSize, style.IsLarge ? largeSize : normalSize, pos + textOffset, rowHeight, text, style);
+                pos.Y += rowHeight + 4f;
+            }
+
+            if (this.cachedValuableDrops.Count == 0)
+            {
+                if (now - this.settingsDrawnUtc < TimeSpan.FromMilliseconds(250))
+                {
+                    DrawRow("Divine Orb", GetPlateStyle(300, false), Vector2.UnitX, 1);
+                    DrawRow("3x Greater Chaos Orb", GetPlateStyle(40, false), -Vector2.UnitY, 2);
+                    DrawRow("Chaos Orb", GetPlateStyle(10, false), -Vector2.UnitX, 3);
+                }
+
+                return;
+            }
+
+            if (!inGame.CurrentAreaInstance.Player.TryGetComponent<Render>(out var player)) return;
+            var playerGrid = new Vector2(player.GridPosition.X, player.GridPosition.Y);
+            var rows = 0;
+            var hidden = 0;
+
+            foreach (var drop in this.cachedValuableDrops)
+            {
+                // Picked up or out of the bubble since the last scan.
+                if (!drop.Entity.IsValid) continue;
+                if (rows == ValuableListMaxRows)
+                {
+                    hidden++;
+                    continue;
+                }
+
+                var direction = GetScreenDirection(inGame.CurrentWorldInstance, player, drop.Render);
+                var distance = Vector2.Distance(playerGrid, new Vector2(drop.Render.GridPosition.X, drop.Render.GridPosition.Y));
+                var heads = distance <= NearDistance ? 1 : distance <= MidDistance ? 2 : 3;
+                DrawRow(drop.Text, drop.Style, direction, heads);
+                rows++;
+            }
+
+            if (hidden > 0)
+            {
+                DrawPlate(fg, font, baseSize, normalSize, pos + textOffset, rowHeight, $"+{hidden}", LowestPlateStyle);
+            }
+        }
+
+        private static void DrawPlate(ImDrawListPtr fg, ImFontPtr font, float baseSize, float fontSize, Vector2 pos, float height, string text, PlateStyle style)
+        {
+            const float paddingX = 8f;
+            var textWidth = ImGui.CalcTextSize(text).X * (fontSize / baseSize);
+            var max = pos + new Vector2(textWidth + (paddingX * 2f), height);
+            fg.AddRectFilled(pos, max, style.Background, 3f);
+            fg.AddRect(pos, max, style.Border, 3f, ImDrawFlags.None, 2f);
+            fg.AddText(font, fontSize, pos + new Vector2(paddingX, (height - fontSize) / 2f), style.Text, text);
+        }
+
+        /// <summary>Screen-space unit direction from the player towards a target; zero when standing on it.
+        /// Projects a short step instead of the target itself: a straight ground line stays straight on
+        /// screen, and the step cannot end up behind the camera the way a far off-screen item can.</summary>
+        private static Vector2 GetScreenDirection(WorldData world, Render player, Render target)
+        {
+            const float stepLength = 50f;
+            var origin = new Vector2(player.WorldPosition.X, player.WorldPosition.Y);
+            var delta = new Vector2(target.WorldPosition.X, target.WorldPosition.Y) - origin;
+            if (delta.LengthSquared() < 1f) return Vector2.Zero;
+
+            var step = origin + (Vector2.Normalize(delta) * stepLength);
+            var screen = world.WorldToScreen(step, player.TerrainHeight) - world.WorldToScreen(origin, player.TerrainHeight);
+            return screen.LengthSquared() > 0.0001f ? Vector2.Normalize(screen) : Vector2.Zero;
+        }
+
+        /// <summary>Draws 1-3 arrowheads in a row inside a square box, or a dot when there is no direction.</summary>
+        private static void DrawDirectionArrow(ImDrawListPtr fg, Vector2 pos, float boxSize, Vector2 direction, int heads, PlateStyle style)
+        {
+            var max = pos + new Vector2(boxSize);
+            var center = pos + new Vector2(boxSize / 2f);
+            fg.AddRectFilled(pos, max, style.Background, 3f);
+            fg.AddRect(pos, max, style.Border, 3f, ImDrawFlags.None, 2f);
+            if (direction == Vector2.Zero)
+            {
+                fg.AddCircleFilled(center, boxSize * 0.15f, style.Text);
+                return;
+            }
+
+            // The row spans 80% of the box, so more heads means shorter ones.
+            var length = boxSize * 0.8f / heads;
+            var side = new Vector2(-direction.Y, direction.X) * boxSize * (heads == 1 ? 0.28f : 0.24f);
+            var tail = center - (direction * boxSize * 0.4f);
+            for (var i = 0; i < heads; i++)
+            {
+                var neck = tail + (direction * length * i);
+                fg.AddTriangleFilled(neck + side, neck - side, neck + (direction * length), style.Text);
             }
         }
 
@@ -1066,7 +1295,7 @@ namespace LootValue
                 }
 
                 report.ValidItems++;
-                if (!this.TryPriceItem(item, out var valueEx, out var valueText, includeUniqueName: false) ||
+                if (!this.TryPriceItem(item, out var valueEx, out var valueText, out _, includeUniqueName: false) ||
                     valueEx < this.Settings.MinValueEx) continue;
                 report.PricedCandidates++;
 
@@ -1464,7 +1693,7 @@ namespace LootValue
                 var rarity = item.TryGetComponent<Mods>(out var m) ? m.Rarity : Rarity.Normal;
                 var baseName = item.TryGetComponent<Base>(out var b) ? b.BaseItemName : string.Empty;
                 var art = item.TryGetComponent<RenderItem>(out var ri) ? ExtractArtBasename(ri.ResourcePath) : string.Empty;
-                var ok = this.TryPriceItem(item, out var ex, out var lbl);
+                var ok = this.TryPriceItem(item, out var ex, out var lbl, out _);
                 if (ok)
                 {
                     priced++;
@@ -1507,10 +1736,11 @@ namespace LootValue
 
         /// <summary>Resolve an item's display value + label text. Uniques price by icon art (revealing
         /// unidentified ones); everything else by base-type name.</summary>
-        private bool TryPriceItem(Item item, out double valueEx, out string label, bool includeUniqueName = true)
+        private bool TryPriceItem(Item item, out double valueEx, out string label, out string displayName, bool includeUniqueName = true)
         {
             valueEx = 0;
             label = string.Empty;
+            displayName = string.Empty;
 
             var rarity = Rarity.Normal;
             if (item.TryGetComponent<Mods>(out var mods)) rarity = mods.Rarity;
@@ -1561,6 +1791,9 @@ namespace LootValue
             // valueText is already the stack TOTAL; only uniques get a name prefix.
             var nameForLabel = includeUniqueName && rarity == Rarity.Unique && this.Settings.RevealUnidentifiedUniques ? $"{itemName} — " : string.Empty;
             label = $"{nameForLabel}{valueText}";
+
+            var visibleName = rarity == Rarity.Unique && !this.Settings.RevealUnidentifiedUniques ? baseName : itemName;
+            displayName = stack > 1 ? $"{stack}x {visibleName}" : visibleName;
             return true;
         }
 
@@ -1623,6 +1856,47 @@ namespace LootValue
             public uint Color { get; }
 
             public bool Highlight { get; }
+        }
+
+        private readonly struct ValuableDrop
+        {
+            public ValuableDrop(Entity entity, Render render, string text, double valueEx, PlateStyle style)
+            {
+                this.Entity = entity;
+                this.Render = render;
+                this.Text = text;
+                this.ValueEx = valueEx;
+                this.Style = style;
+            }
+
+            public Entity Entity { get; }
+
+            public Render Render { get; }
+
+            public string Text { get; }
+
+            public double ValueEx { get; }
+
+            public PlateStyle Style { get; }
+        }
+
+        private readonly struct PlateStyle
+        {
+            public PlateStyle(uint text, uint border, uint background, bool isLarge)
+            {
+                this.Text = text;
+                this.Border = border;
+                this.Background = background;
+                this.IsLarge = isLarge;
+            }
+
+            public uint Text { get; }
+
+            public uint Border { get; }
+
+            public uint Background { get; }
+
+            public bool IsLarge { get; }
         }
 
         private readonly struct SlotInfo
