@@ -12,7 +12,7 @@ namespace ConquerorHelper
     /// <summary>What the last read found.</summary>
     internal enum ReadStatus
     {
-        /// <summary>The character has no army yet, or the game is loading.</summary>
+        /// <summary>The game holds no army data yet. Enemies can still be read.</summary>
         NoArmy,
 
         /// <summary>Army data is there but does not have the expected layout.</summary>
@@ -158,7 +158,7 @@ namespace ConquerorHelper
         public ConquerorSnapshot Read(long gameUi, long areaInstance, long worldData, string areaHash)
         {
             var snapshot = this.ReadArmy(gameUi) with { AreaHash = areaHash };
-            if (snapshot.Status != ReadStatus.Ok)
+            if (snapshot.Status == ReadStatus.OffsetsChanged)
             {
                 return snapshot;
             }
@@ -172,6 +172,11 @@ namespace ConquerorHelper
                               this.FindEnemy(this.memory.Child(worldMap, 20), true, 0);
                 this.lastMission = mission ?? this.lastMission;
                 snapshot = snapshot with { Mission = mission };
+            }
+
+            if (snapshot.Status != ReadStatus.Ok)
+            {
+                return snapshot;
             }
 
             snapshot = this.ReadArmyPanel(gameUi, snapshot);
@@ -278,13 +283,7 @@ namespace ConquerorHelper
                 }
 
                 found = true;
-                var file = BitConverter.ToInt64(reserve, 8);
-                if (this.tables?.IsCurrent(this.memory, file) != true)
-                {
-                    this.tables = ConquerorTables.TryLoad(this.memory, file);
-                }
-
-                if (this.tables == null || !this.TryParseArmy(slots, reserve, out var armyStacks, out var reserveStacks))
+                if (!this.EnsureTables(BitConverter.ToInt64(reserve, 8)) || !this.TryParseArmy(slots, reserve, out var armyStacks, out var reserveStacks))
                 {
                     continue;
                 }
@@ -299,6 +298,19 @@ namespace ConquerorHelper
             }
 
             return new ConquerorSnapshot { Status = found ? ReadStatus.OffsetsChanged : ReadStatus.NoArmy };
+        }
+
+        /// <summary>Loads the troop table when needed. A pointer to anything else keeps the loaded one.</summary>
+        private bool EnsureTables(long file)
+        {
+            if (this.tables?.IsCurrent(this.memory, file) == true)
+            {
+                return true;
+            }
+
+            var loaded = ConquerorTables.TryLoad(this.memory, file);
+            this.tables = loaded ?? this.tables;
+            return loaded != null;
         }
 
         private bool TryParseArmy(byte[] slots, byte[] reserve, out TroopStack[] army, out TroopStack[] stacks)
@@ -385,6 +397,7 @@ namespace ConquerorHelper
                 var column = list[o + 1];
                 var count = BitConverter.ToInt32(list, o + 4);
                 if (row > 1 || column > 3 || count is <= 0 or > 10000 ||
+                    !this.EnsureTables(BitConverter.ToInt64(list, o + 0x10)) ||
                     !this.tables!.ByRow.TryGetValue(BitConverter.ToInt64(list, o + 8), out var troop))
                 {
                     return false;

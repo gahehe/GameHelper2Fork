@@ -8,7 +8,7 @@
   "settings.live": "Live data",
   "status.ok": "Army found. Supplies: {0}",
   "status.offsets": "Army data has changed. The plugin's offsets need updating.",
-  "status.none": "No army found.",
+  "status.none": "Army not loaded. Open your Bastion once to load it.",
   "status.last_battle": "Last battle, power lost / estimate: {0}",
   "live.army": "Army",
   "live.reserve": "Reserve",

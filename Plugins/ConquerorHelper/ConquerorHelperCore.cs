@@ -101,7 +101,7 @@ namespace ConquerorHelper
             {
                 ReadStatus.Ok => this.PluginText.F("status.ok", "Army found. Supplies: {0}", this.snapshot.Supplies),
                 ReadStatus.OffsetsChanged => this.PluginText.T("status.offsets", "Army data has changed. The plugin's offsets need updating."),
-                _ => this.PluginText.T("status.none", "No army found."),
+                _ => this.PluginText.T("status.none", "Army not loaded. Open your Bastion once to load it."),
             });
             if (this.battleLog?.LastEntry.Length > 0)
             {
@@ -122,12 +122,17 @@ namespace ConquerorHelper
         public override void DrawUI()
         {
             this.UpdateSnapshot();
+            this.lastMission = this.snapshot.Mission ?? this.lastMission;
             if (this.snapshot.Status != ReadStatus.Ok)
             {
+                if (this.Settings.ShowAdvice && this.snapshot.Mission != null)
+                {
+                    ConquerorOverlay.DrawAdvice(this.snapshot, this.snapshot.Mission, null, null, this.PluginText);
+                }
+
                 return;
             }
 
-            this.lastMission = this.snapshot.Mission ?? this.lastMission;
             this.isSuggestionLocked &= this.snapshot.ArmyPanel != 0;
             if (this.snapshot.Battlefield)
             {

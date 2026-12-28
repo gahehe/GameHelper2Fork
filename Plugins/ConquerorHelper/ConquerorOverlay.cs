@@ -58,7 +58,11 @@ namespace ConquerorHelper
                 ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav))
             {
                 Write(Plain, enemy.Mission);
-                if (advice == null || current == null)
+                if (snapshot.Status != ReadStatus.Ok)
+                {
+                    Write(Warning, text.T("status.none", "Army not loaded. Open your Bastion once to load it."));
+                }
+                else if (advice == null || current == null)
                 {
                     Write(Muted, text.T("advice.working", "Working out the best army..."));
                 }
