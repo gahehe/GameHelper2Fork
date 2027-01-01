@@ -41,8 +41,8 @@ namespace LootValue
         private const int CurrentLeagueMigrationVersion = 2;
         // PoE 0.5.5 shifted the UiElement tail (including the slot item pointer) by -0x18.
         private const int UiElementItemAddressOffset = 0x4E0;
-        private static readonly int[] CurrencyExchangeRootPath = { 114, 20, 6 };
-        private static readonly int[] RitualRewardGridPath = { 80, 13 };
+        private static readonly int[] CurrencyExchangeRootPath = { 21, 6 };
+        private static readonly int[] RitualRewardGridPath = { 13 };
 
         private readonly List<LootLabel> cachedLabels = new();
         private readonly RunestoneOverlay runestones = new();
@@ -975,10 +975,10 @@ namespace LootValue
         private void ScanCurrencyExchange()
         {
             this.cachedExchangeLabels.Clear();
-            var root = this.ResolveUiPath(Core.States.InGameStateObject.GameUi.Address, CurrencyExchangeRootPath);
+            var root = this.ResolveUiPath(Core.States.InGameStateObject.GameUi.CurrencyExchangePanel.Address, CurrencyExchangeRootPath);
             if (root == IntPtr.Zero || !this.TryGetVisibleChildren(root, out var rootChildren) || rootChildren.Length <= 1) return;
 
-            // [114][20][6][1] is the complete item list. Its visibility is the reliable signal that
+            // Child 1 is the complete item list. Its visibility is the reliable signal that
             // Currency Exchange is open; only categories enabled by the selected tab are visible below it.
             var listAddress = rootChildren[1];
             if (!this.TryGetVisibleChildren(listAddress, out var categoryAddresses)) return;
@@ -1094,7 +1094,7 @@ namespace LootValue
             var scanRitual = this.Settings.ShowRitualOverlay || this.Settings.ShowSlotDebugInfo;
             var leftAddress = scanLeft && gameUi.LeftPanel.IsVisible ? gameUi.LeftPanel.Address : IntPtr.Zero;
             var rightAddress = scanRight && gameUi.RightPanel.IsVisible ? gameUi.RightPanel.Address : IntPtr.Zero;
-            var ritualAddress = scanRitual ? this.ResolveVisibleRitualRewardGrid(gameUi.Address) : IntPtr.Zero;
+            var ritualAddress = scanRitual ? this.ResolveVisibleRitualRewardGrid(gameUi.RitualPanel.Address) : IntPtr.Zero;
 
             if (leftAddress != this.cachedLeftPanelAddress || rightAddress != this.cachedRightPanelAddress ||
                 ritualAddress != this.cachedRitualGridAddress)
@@ -1169,9 +1169,9 @@ namespace LootValue
             }
         }
 
-        private IntPtr ResolveVisibleRitualRewardGrid(IntPtr gameUiAddress)
+        private IntPtr ResolveVisibleRitualRewardGrid(IntPtr ritualPanelAddress)
         {
-            var candidate = this.ResolveUiPath(gameUiAddress, RitualRewardGridPath);
+            var candidate = this.ResolveUiPath(ritualPanelAddress, RitualRewardGridPath);
             if (!this.TryGetVisibleChildren(candidate, out var tiles) || tiles.Length is < 1 or > 32)
             {
                 return IntPtr.Zero;

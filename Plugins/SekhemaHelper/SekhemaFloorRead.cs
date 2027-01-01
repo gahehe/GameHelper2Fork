@@ -10,14 +10,16 @@ namespace SekhemaHelper
     using GameHelper.RemoteEnums;
 
     /// <summary>
-    /// Trial floor read. Visual panel is GameUI child 90 child 0.
+    /// Trial floor read. Visual panel is the Sekhemas trial map window, child 0.
     /// Floor object is parent+0x318. Layers are floor+0x30.
     /// Room foreign keys: type +0x508, reward +0x518, affliction +0x528.
     /// Links: floor-object child 0, vector +0x2C8, 24-byte segments.
-    /// HUD text is GameUI child 13, leaf +0x358.
+    /// HUD is a pointer in GameUI, its text is at leaf +0x358.
     /// </summary>
     internal static class SekhemaFloorRead
     {
+        private const int HudPointer = 0xCE0;
+
         public static SekhemaFloor? TryRead(long panelAddress, Defenses defenses, WeightProfile profile)
         {
             var host = SekhemaMemory.I64(panelAddress + 0xB8);
@@ -299,13 +301,7 @@ namespace SekhemaHelper
 
         private static void ReadHud(long gameUi, SekhemaFloor floor)
         {
-            var kids = SekhemaMemory.Children(gameUi);
-            if (kids.Length <= 13)
-            {
-                return;
-            }
-
-            var hud = SekhemaMemory.Children(kids[13]);
+            var hud = SekhemaMemory.Children(SekhemaMemory.I64(gameUi + HudPointer));
             if (hud.Length < 6)
             {
                 return;

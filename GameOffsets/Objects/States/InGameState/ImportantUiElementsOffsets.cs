@@ -4,7 +4,8 @@ namespace GameOffsets.Objects.States.InGameState
     using System.Runtime.InteropServices;
 
     /// <summary>
-    ///     All offsets over here are UiElements.
+    ///     All offsets over here are UiElements. The game reorders the children of GameUi while it runs,
+    ///     so a window has to be found by its pointer and never by its child index.
     /// </summary>
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
     public struct ImportantUiElementsOffsets
@@ -12,10 +13,17 @@ namespace GameOffsets.Objects.States.InGameState
         [FieldOffset(0x668)] public IntPtr ChatParentPtr;
         [FieldOffset(0x700)] public IntPtr LeftPanelPtr;
         [FieldOffset(0x708)] public IntPtr RightPanelPtr;
-        [FieldOffset(0x730)] public IntPtr PassiveSkillTreePanel;
-        [FieldOffset(0x7C0)] public IntPtr MapParentPtr;
-        [FieldOffset(0x988)] public IntPtr WorldMapPanelPtr;
+        [FieldOffset(0x770)] public IntPtr PassiveSkillTreePtr;
+        [FieldOffset(0x778)] public IntPtr AtlasSkillsPtr;
+        [FieldOffset(0x7B0)] public IntPtr GemcuttingPtr;
+        [FieldOffset(0x7B8)] public IntPtr SupportGemcuttingPtr;
+        [FieldOffset(0x7C8)] public IntPtr WorldMapPtr;
+        [FieldOffset(0x808)] public IntPtr MapParentPtr; // large map, minimap
+        [FieldOffset(0x958)] public IntPtr RitualPtr;
+        [FieldOffset(0x988)] public IntPtr SekhemasTrialMapPtr;
+        [FieldOffset(0x9A8)] public IntPtr CurrencyExchangePtr;
         [FieldOffset(0xB88)] public IntPtr ControllerModeMapParentPtr;
+        [FieldOffset(0x1070)] public IntPtr TempleConsolePtr;
     }
 
     [StructLayout(LayoutKind.Explicit, Pack = 1)]
