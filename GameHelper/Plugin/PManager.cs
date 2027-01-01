@@ -68,6 +68,31 @@ namespace GameHelper.Plugin
                 DrawPluginUiRenderCoroutine(), "[PManager] Draw Plugins UI"));
         }
 
+        /// <summary>
+        ///     Loads only the plugins that check their own offsets, enabled or not, and saves nothing.
+        ///     Other plugins stay out because they may act on the game, like AutoHotKeyTrigger.
+        /// </summary>
+        internal static void InitializePluginsForCheck()
+        {
+            foreach (var plugin in LoadPlugins().Where(p =>
+                p.Plugin.GetType().GetMethod(nameof(IPCore.CheckOffsets))?.DeclaringType == p.Plugin.GetType()))
+            {
+                var container = new PluginContainer(plugin.Name, plugin.Plugin, new PluginMetadata { Enable = true }, plugin.Alc);
+                try
+                {
+                    EnablePluginIfRequired(container);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[PManager] {plugin.Name} threw while starting: {ex}");
+                }
+
+                Plugins.Add(container);
+            }
+
+            CoroutineHandler.Start(DrawPluginUiRenderCoroutine());
+        }
+
         private static List<PluginWithName> LoadPlugins()
         {
             return GetPluginsDirectories()

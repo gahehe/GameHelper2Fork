@@ -142,7 +142,7 @@ namespace GameHelper.Ui
 
         private static OffsetCheck NotChecked(string detail) => new(string.Empty, OffsetCheckStatus.NotChecked, detail);
 
-        private static int OffsetOf(Type type, string field) =>
+        internal static int OffsetOf(Type type, string field) =>
             type.GetField(field)?.GetCustomAttribute<FieldOffsetAttribute>()?.Value ?? throw new MissingFieldException(type.Name, field);
 
         private static InGameStateParts Parts() => new(
@@ -391,7 +391,7 @@ namespace GameHelper.Ui
             var wrong = vitals.Where(v => v.Stat != 0 && v.Total != v.Stat).Select(v => $"{v.Name} reads {v.Total}, the stats say {v.Stat}").ToList();
             return wrong.Count == 0
                 ? Ok(string.Join(", ", vitals.Select(v => $"{v.Name} {v.Total}")))
-                : Broken($"{string.Join("; ", wrong)}. Enter the values under Recovery hints to search for the position");
+                : Broken($"{string.Join("; ", wrong)}. To search for the position, enter the values under Recovery hints, or start the check with --life, --mana and --es");
         }
 
         private static OffsetCheck CheckXp(uint expected)
@@ -405,7 +405,7 @@ namespace GameHelper.Ui
             var xp = unchecked((uint)component.Xp);
             if (expected == 0)
             {
-                return NotChecked($"reads {xp:N0}. Hover the XP bar in the game and enter Current Exp under Recovery hints");
+                return NotChecked($"reads {xp:N0}. Hover the XP bar in the game and enter Current Exp under Recovery hints, or start the check with --xp");
             }
 
             // Leave room for XP gained since the value was typed in.

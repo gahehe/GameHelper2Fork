@@ -171,7 +171,13 @@ To add a plugin from another repository, clone it into `Plugins/`. `pull-externa
    When "Stat ids" is broken, write `GameHelper/RemoteEnums/GameStats.cs` again from the game's `Stats.dat`.
 3. Rebuild and check the result in game.
 
-Set the environment variable `GH_OFFSET_DUMP` to a file path to write the OffsetHelper results to that file.
+To check everything without the overlay window, run this in the folder of `GameHelper.exe`, as administrator, with a character in the game:
+
+```powershell
+.\GameHelper.exe --check | Tee-Object offset-check.txt
+```
+
+It also works when patterns are broken. The steps build on each other, so repair the first `[Broken]` line first. The exit code is 0 when nothing is broken, 1 when something is, and 2 when the game could not be checked. Add `--life`, `--mana`, `--es` and `--xp` with your character's values to check those too.
 
 ### Publish a release
 

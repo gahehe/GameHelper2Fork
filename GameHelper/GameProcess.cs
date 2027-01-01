@@ -126,6 +126,12 @@ namespace GameHelper
             new();
 
         /// <summary>
+        ///     Gets or sets a value indicating whether the caller finds the static addresses itself
+        ///     and hands them over with <see cref="UseStaticAddresses" />.
+        /// </summary>
+        internal bool SkipPatternSearch { get; set; }
+
+        /// <summary>
         ///     Gets the game diagnostics information.
         /// </summary>
         internal Process Information { get; private set; } = null!;
@@ -152,6 +158,20 @@ namespace GameHelper
             {
                 CoroutineHandler.Start(this.FindAndOpen());
             }
+        }
+
+        /// <summary>
+        ///     Starts reading the game from the given addresses.
+        /// </summary>
+        /// <param name="addresses">addresses by pattern name.</param>
+        internal void UseStaticAddresses(IReadOnlyDictionary<string, IntPtr> addresses)
+        {
+            foreach (var (name, address) in addresses)
+            {
+                this.StaticAddresses[name] = address;
+            }
+
+            CoroutineHandler.RaiseEvent(this.OnStaticAddressFound);
         }
 
         /// <summary>
@@ -323,6 +343,11 @@ namespace GameHelper
             while (true)
             {
                 yield return new Wait(GameHelperEvents.OnOpened);
+                if (this.SkipPatternSearch)
+                {
+                    continue;
+                }
+
                 var baseAddress = this.Address;
                 if (baseAddress == IntPtr.Zero)
                 {

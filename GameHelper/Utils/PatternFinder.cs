@@ -41,6 +41,42 @@ namespace GameHelper.Utils
         private static Pattern[] Patterns => StaticOffsetsPatterns.Patterns;
 
         /// <summary>
+        ///     Finds every place in the game module that fits a pattern.
+        /// </summary>
+        /// <param name="module">bytes of the game module.</param>
+        /// <param name="pattern">the pattern.</param>
+        /// <param name="maxDifferent">how many of the fixed bytes may be different.</param>
+        /// <returns>offsets in the module, and the number of different bytes.</returns>
+        internal static List<(int Offset, int Different)> FindAll(byte[] module, Pattern pattern, int maxDifferent)
+        {
+            var wanted = pattern.Data.Select((value, index) => (Value: value, Index: index)).Where(x => pattern.Mask[x.Index]).ToArray();
+            var found = new System.Collections.Concurrent.ConcurrentBag<(int, int)>();
+            const int chunk = 1 << 20;
+            var end = module.Length - pattern.Data.Length;
+            Parallel.For(0, (end / chunk) + 1, new ParallelOptions { MaxDegreeOfParallelism = 4 }, part =>
+            {
+                for (var i = part * chunk; i <= end && i < (part + 1) * chunk; i++)
+                {
+                    var different = 0;
+                    foreach (var (value, index) in wanted)
+                    {
+                        if (module[i + index] != value && ++different > maxDifferent)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (different <= maxDifferent)
+                    {
+                        found.Add((i, different));
+                    }
+                }
+            });
+
+            return found.OrderBy(x => x.Item2).ThenBy(x => x.Item1).ToList();
+        }
+
+        /// <summary>
         ///     Tries to find all the patterns given in the GameOffsets StaticOffsetsPatterns class.
         /// </summary>
         /// <param name="handle">Handle to the process.</param>

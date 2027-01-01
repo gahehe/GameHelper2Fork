@@ -7,6 +7,7 @@ namespace GameHelper
     using System;
     using System.IO;
     using System.Threading.Tasks;
+    using Ui;
     using Utils;
 
     /// <summary>
@@ -17,7 +18,9 @@ namespace GameHelper
         /// <summary>
         ///     function executed when the application starts.
         /// </summary>
-        private static async Task Main()
+        /// <param name="args">"--check" runs <see cref="OffsetCheckMode" /> instead of the overlay.</param>
+        /// <returns>0, or the result of the check.</returns>
+        private static async Task<int> Main(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += (sender, exceptionArgs) =>
             {
@@ -30,10 +33,17 @@ namespace GameHelper
                 // exceptions on the main thread.
             };
 
+            if (args.Length > 0 && args[0] == "--check")
+            {
+                return OffsetCheckMode.Run(args[1..]);
+            }
+
             using (Core.Overlay = new GameOverlay(MiscHelper.GenerateRandomString()))
             {
                 await Core.Overlay.Run();
             }
+
+            return 0;
         }
     }
 }

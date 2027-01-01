@@ -79,9 +79,21 @@ namespace GameHelper
         /// <inheritdoc />
         protected override void Render()
         {
+            RaiseFrameEvents(ImGui.GetIO().DeltaTime);
+
+            if (!Core.GHSettings.IsOverlayRunning)
+            {
+                this.Close();
+            }
+        }
+
+        /// <summary>Runs everything that happens in one frame.</summary>
+        /// <param name="deltaTime">seconds since the last frame.</param>
+        internal static void RaiseFrameEvents(float deltaTime)
+        {
             PerformanceProfiler.StartFrame();
 
-            try { CoroutineHandler.Tick(ImGui.GetIO().DeltaTime); }
+            try { CoroutineHandler.Tick(deltaTime); }
             catch (Exception ex) { Console.WriteLine($"[GameOverlay.Render.Tick] {ex}"); }
 
             try { CoroutineHandler.RaiseEvent(GameHelperEvents.PerFrameDataUpdate); }
@@ -95,11 +107,6 @@ namespace GameHelper
 
             try { CoroutineHandler.RaiseEvent(GameHelperEvents.OnPostRender); }
             catch (Exception ex) { Console.WriteLine($"[GameOverlay.Render.OnPostRender] {ex}"); }
-
-            if (!Core.GHSettings.IsOverlayRunning)
-            {
-                this.Close();
-            }
         }
 
         private IEnumerator<Wait> UpdateOverlayBounds()
