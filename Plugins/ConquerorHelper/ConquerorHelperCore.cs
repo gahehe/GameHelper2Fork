@@ -126,7 +126,7 @@ namespace ConquerorHelper
         public override IEnumerable<OffsetCheck> CheckOffsets()
         {
             yield return OffsetProbe.Window("World map window", ConquerorReader.WorldMap, new WindowShape(18, new Vector2(3008f, 1600f), false, 0, 5));
-            yield return OffsetProbe.Window("Army window", ConquerorReader.ArmyPanel, new WindowShape(1, new Vector2(1395f, 640f)));
+            yield return OffsetProbe.Window("Army window", ConquerorReader.ArmyPanel, new WindowShape(1, new Vector2(1395f, 0f)));
             yield return OffsetProbe.Window("Battlefield window", ConquerorReader.BattlefieldPanel, new WindowShape(9, new Vector2(2560f, 1600f)));
             yield return this.snapshot.Status switch
             {

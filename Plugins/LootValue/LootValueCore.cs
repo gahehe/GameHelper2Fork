@@ -228,14 +228,17 @@ namespace LootValue
             yield return OffsetProbe.UiText("UI text", UiElementTextOffset);
 
             const string exchange = "Currency Exchange list";
+            var window = Core.States.InGameStateObject.GameUi.CurrencyExchangePanel;
             var root = this.EnsureReflection()
-                ? this.ResolveUiPath(Core.States.InGameStateObject.GameUi.CurrencyExchangePanel.Address, CurrencyExchangeRootPath)
+                ? this.ResolveUiPath(window.Address, CurrencyExchangeRootPath)
                 : IntPtr.Zero;
             var categories = this.TryGetChildren(root, requireVisible: false, out var lists) && lists.Length > 1 &&
                              this.TryGetChildren(lists[1], requireVisible: false, out var found) ? found.Length : 0;
             yield return categories >= 5
                 ? new OffsetCheck(exchange, OffsetCheckStatus.Ok, $"{categories} categories")
-                : new OffsetCheck(exchange, OffsetCheckStatus.Broken, $"no item categories at [{string.Join("][", CurrencyExchangeRootPath)}] inside the window");
+                : window.Address == IntPtr.Zero || !window.IsVisible
+                    ? new OffsetCheck(exchange, OffsetCheckStatus.NotChecked, "run the sweep with the Currency Exchange open")
+                    : new OffsetCheck(exchange, OffsetCheckStatus.Broken, $"no item categories at [{string.Join("][", CurrencyExchangeRootPath)}] inside the window");
 
             const string slots = "Items in stash and inventory";
             var reports = new[] { this.leftSlotReport, this.rightSlotReport }.Where(r => r.PanelAddress != IntPtr.Zero).ToList();

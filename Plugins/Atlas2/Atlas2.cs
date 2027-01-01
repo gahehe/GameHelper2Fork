@@ -379,7 +379,7 @@
         public override IEnumerable<OffsetCheck> CheckOffsets()
         {
             yield return OffsetProbe.Window("World map window", WorldMapOffset, new WindowShape(18, new Vector2(3008f, 1600f), false, 0, 5));
-            yield return OffsetProbe.Window("Conqueror army window", TroopSetupPanelOffset, new WindowShape(1, new Vector2(1395f, 640f)));
+            yield return OffsetProbe.Window("Conqueror army window", TroopSetupPanelOffset, new WindowShape(1, new Vector2(1395f, 0f)));
             yield return new OffsetCheck("Ritual prediction", OffsetCheckStatus.NotChecked, "outdated since 1.0, needs the ritual line on the Atlas to measure");
         }
 

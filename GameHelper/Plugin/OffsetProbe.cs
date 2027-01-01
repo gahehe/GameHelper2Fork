@@ -35,7 +35,7 @@ namespace GameHelper.Plugin
     ///     How to recognise a game window, closed or open.
     /// </summary>
     /// <param name="MinChildren">Least number of children the window has.</param>
-    /// <param name="Size">Unscaled size of the element at <paramref name="Path" />.</param>
+    /// <param name="Size">Unscaled size of the element at <paramref name="Path" />. A height of 0 means that it depends on the content.</param>
     /// <param name="IsMinimumSize">Whether the size may be larger, for content that grows with game updates.</param>
     /// <param name="Path">Child indexes inside the window that lead to the measured element. Empty for the window itself.</param>
     public sealed record WindowShape(int MinChildren, Vector2 Size, bool IsMinimumSize = false, params int[] Path);
@@ -189,7 +189,7 @@ namespace GameHelper.Plugin
             var size = new Vector2(element.UnscaledSize.X, element.UnscaledSize.Y);
             return shape.IsMinimumSize
                 ? size.X >= shape.Size.X && size.Y >= shape.Size.Y
-                : Vector2.Distance(size, shape.Size) < 2f;
+                : Math.Abs(size.X - shape.Size.X) < 2f && (shape.Size.Y == 0f || Math.Abs(size.Y - shape.Size.Y) < 2f);
         }
 
         private static int CountTexts(List<IntPtr> elements, int offset) =>
