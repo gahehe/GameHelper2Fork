@@ -14,12 +14,13 @@ namespace LootValue
 
     /// <summary>
     ///     Prices Expedition2 runestones from the live station plus <see cref="RunestoneCatalog"/>,
-    ///     then draws a map label and a top-right list. The sleeping-entity scan is throttled and
+    ///     then draws the best rewards on the maps. The sleeping-entity scan is throttled and
     ///     off the UI thread; pricing and drawing use the published snapshot.
     /// </summary>
     internal sealed class RunestoneOverlay
     {
         private const int SleepScanMs = 2000;
+        private const int MaxRewards = 3;
         private const double CameraAngle = 38.7 * Math.PI / 180;
         private const float LargeMapScaleBaseline = 0.187812f;
         private const float MiniMapZoomBaseline = 0.748f;
@@ -173,10 +174,7 @@ namespace LootValue
         {
             marker = null!;
             var offers = this.catalog.Offers(sight.AnchorIndex, sight.AnchorPos, sight.Holes, sight.IsUnique, areaLevel);
-            double best = 0;
-            double bestChaos = 0;
-            var bestName = string.Empty;
-            var rewards = new List<RunestoneReward>(3);
+            var byName = new Dictionary<string, RunestoneReward>(StringComparer.Ordinal);
             foreach (var offer in offers)
             {
                 var chaos = PriceChaos(offer.Name, offer.Count);
@@ -185,32 +183,28 @@ namespace LootValue
                     continue;
                 }
 
-                var ex = PoeNinjaPriceFetcher.GetDisplayPrice(chaos, 1).Value;
-                if (ex > best)
+                // Several recipes can give the same reward: keep the richest, then the one with fewer runes.
+                if (byName.TryGetValue(offer.Name, out var known) &&
+                    (chaos < known.Chaos || (chaos == known.Chaos && offer.Size >= known.Size)))
                 {
-                    best = ex;
-                    bestChaos = chaos;
-                    bestName = offer.Name;
+                    continue;
                 }
 
-                rewards.Add(new RunestoneReward(offer.Name, ex));
+                var ex = PoeNinjaPriceFetcher.GetDisplayPrice(chaos, 1).Value;
+                byName[offer.Name] = new RunestoneReward(offer.Name, ex, chaos, offer.Size);
             }
 
+            var rewards = byName.Values.OrderByDescending(reward => reward.Ex).Take(MaxRewards).ToList();
+            var best = rewards.Count > 0 ? rewards[0].Ex : 0;
             if (settings.RunestoneMinValueEx > 0 && best < settings.RunestoneMinValueEx)
             {
                 return false;
             }
 
-            rewards.Sort((a, b) => b.Ex.CompareTo(a.Ex));
-            if (rewards.Count > 3)
-            {
-                rewards.RemoveRange(3, rewards.Count - 3);
-            }
-
             var anchor = sight.IsUnique
                 ? "Unique"
                 : sight.AnchorIndex >= 0 ? this.catalog.RuneName(sight.AnchorIndex) : "?";
-            marker = new RunestoneMarker(sight.X, sight.Y, sight.Height, sight.Holes, anchor, best, bestChaos, bestName, rewards);
+            marker = new RunestoneMarker(sight.X, sight.Y, sight.Height, sight.Holes, anchor, best, rewards);
             return true;
         }
 
@@ -314,20 +308,34 @@ namespace LootValue
                     continue;
                 }
 
-                var text = marker.BestEx > 0 ? FormatMapPrice(marker, settings.DisplayCurrency) : $"{marker.Anchor} {marker.Holes}h";
-                var color = TierColor(marker.BestEx, threshold);
-                var fontSize = ImGui.GetFontSize() * (marker.BestEx >= threshold && threshold > 0 ? 1.35f : 1.15f);
                 var pos = new Vector2(screen.X + 22f, screen.Y - 8f);
-                var packed = ImGui.ColorConvertFloat4ToU32(color);
-                fg.AddText(font, fontSize, pos + new Vector2(1f, 1f), 0xCC000000u, text);
-                fg.AddText(font, fontSize, pos, packed, text);
+                if (marker.Rewards.Count == 0)
+                {
+                    DrawLine(fg, font, $"{marker.Anchor} {marker.Holes}h", 0, threshold, ref pos);
+                    continue;
+                }
+
+                // The clipped minimap only has room for the best reward.
+                var lines = clip == null ? marker.Rewards.Count : 1;
+                for (var i = 0; i < lines; i++)
+                {
+                    DrawLine(fg, font, FormatMapPrice(marker.Rewards[i], settings.DisplayCurrency), marker.Rewards[i].Ex, threshold, ref pos);
+                }
             }
         }
 
-        private static string FormatMapPrice(RunestoneMarker marker, int displayCurrency)
+        private static void DrawLine(ImDrawListPtr fg, ImFontPtr font, string text, double ex, float threshold, ref Vector2 pos)
         {
-            var (value, currency) = PoeNinjaPriceFetcher.GetDisplayPrice(marker.BestChaos, displayCurrency);
-            return $"{LootValueCore.FormatValue(value, currency)} · {marker.BestName}";
+            var fontSize = ImGui.GetFontSize() * (ex >= threshold && threshold > 0 ? 1.35f : 1.15f);
+            fg.AddText(font, fontSize, pos + new Vector2(1f, 1f), 0xCC000000u, text);
+            fg.AddText(font, fontSize, pos, ImGui.ColorConvertFloat4ToU32(TierColor(ex, threshold)), text);
+            pos.Y += fontSize;
+        }
+
+        private static string FormatMapPrice(in RunestoneReward reward, int displayCurrency)
+        {
+            var (value, currency) = PoeNinjaPriceFetcher.GetDisplayPrice(reward.Chaos, displayCurrency);
+            return $"{LootValueCore.FormatValue(value, currency)} · {reward.Name} · {reward.Size}h";
         }
 
         private static Vector4 TierColor(double bestEx, float threshold)
@@ -362,7 +370,7 @@ namespace LootValue
 
         private sealed class RunestoneMarker
         {
-            public RunestoneMarker(float x, float y, float height, int holes, string anchor, double bestEx, double bestChaos, string bestName, List<RunestoneReward> rewards)
+            public RunestoneMarker(float x, float y, float height, int holes, string anchor, double bestEx, List<RunestoneReward> rewards)
             {
                 this.X = x;
                 this.Y = y;
@@ -370,8 +378,6 @@ namespace LootValue
                 this.Holes = holes;
                 this.Anchor = anchor;
                 this.BestEx = bestEx;
-                this.BestChaos = bestChaos;
-                this.BestName = bestName;
                 this.Rewards = rewards;
             }
 
@@ -387,13 +393,9 @@ namespace LootValue
 
             public double BestEx { get; }
 
-            public double BestChaos { get; }
-
-            public string BestName { get; }
-
             public List<RunestoneReward> Rewards { get; }
         }
 
-        private readonly record struct RunestoneReward(string Name, double Ex);
+        private readonly record struct RunestoneReward(string Name, double Ex, double Chaos, int Size);
     }
 }

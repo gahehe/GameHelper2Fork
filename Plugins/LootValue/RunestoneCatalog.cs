@@ -28,7 +28,7 @@ namespace LootValue
 
         public string RuneName(int index) => this.runeNames.TryGetValue(index, out var name) ? name : $"#{index}";
 
-        public readonly record struct Offer(string Name, int Count);
+        public readonly record struct Offer(string Name, int Count, int Size);
 
         /// <summary>
         ///     Recipes this station offers. <paramref name="isUnique"/> is the anchor-less station.
@@ -90,7 +90,7 @@ namespace LootValue
                 return;
             }
 
-            result.Add(new Offer(name, Math.Max(1, rec.RewardCount)));
+            result.Add(new Offer(name, Math.Max(1, rec.RewardCount), rec.Size));
         }
 
         private bool IsPartialAllowed(int index, int pos, int size, int areaLevel)
