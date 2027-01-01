@@ -22,7 +22,6 @@
   "preloads.header.path.tooltip": "Pfad des Preloads, den Sie im Preload-Fenster anzeigen möchten. Drücken Sie die Eingabetaste, um die Änderungen zu speichern.",
   "preloads.header.priority": "Priorität",
   "preloads.header.priority.tooltip": "Legt die Priorität des Vorladens fest. Niedrigere Zahlen werden oben im Vorladefenster angezeigt.",
-  "preloads.none_found": "Keine wichtige Vorspannung gefunden. Haben Sie vergessen, die Datei preload.txt in den Preload-Alarm-Plugin-Ordner zu kopieren?",
   "section.all_important_preloads": "Alle wichtigen Vorladungen",
   "section.settings": "Einstellungen",
   "settings.description": "Wenn Sie etwas Neues finden und es zum Preload hinzufügen möchten, können Sie die Funktion „Core -> Datenvisualisierung -> CurrentAreaLoadedFiles“ verwenden.",

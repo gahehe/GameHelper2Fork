@@ -22,7 +22,6 @@
   "preloads.header.path.tooltip": "Ruta de la precarga que desea mostrar en la ventana de precarga. Presione Entrar para guardar los cambios.",
   "preloads.header.priority": "Prioridad",
   "preloads.header.priority.tooltip": "Establece la prioridad de la precarga. Los números más bajos aparecen en la parte superior de la ventana de precarga.",
-  "preloads.none_found": "No se encontró ninguna precarga importante. ¿Olvidó copiar el archivo preload.txt en la carpeta del complemento de alerta de precarga?",
   "section.all_important_preloads": "Todas las precargas importantes",
   "section.settings": "Ajustes",
   "settings.description": "Si encuentra algo nuevo y desea agregarlo a la precarga, puede usar la función Core -> Visualización de datos -> CurrentAreaLoadedFiles.",

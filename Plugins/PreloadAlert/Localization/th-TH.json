@@ -22,7 +22,6 @@
   "preloads.header.path.tooltip": "เส้นทางของพรีโหลดที่คุณต้องการแสดงในหน้าต่างพรีโหลด กด Enter เพื่อบันทึกการเปลี่ยนแปลง",
   "preloads.header.priority": "ลำดับความสำคัญ",
   "preloads.header.priority.tooltip": "กำหนดลำดับความสำคัญของการโหลดล่วงหน้า ตัวเลขด้านล่างจะแสดงที่ด้านบนของหน้าต่างพรีโหลด",
-  "preloads.none_found": "ไม่พบการโหลดล่วงหน้าที่สำคัญ คุณลืมคัดลอกไฟล์ preload.txt ในโฟลเดอร์ปลั๊กอินแจ้งเตือนโหลดล่วงหน้าหรือไม่",
   "section.all_important_preloads": "โหลดล่วงหน้าที่สำคัญทั้งหมด",
   "section.settings": "การตั้งค่า",
   "settings.description": "หากคุณพบสิ่งใหม่ๆ และต้องการเพิ่มลงในพรีโหลด คุณสามารถใช้ฟีเจอร์ Core -> Data Visualization -> CurrentAreaLoadedFiles",

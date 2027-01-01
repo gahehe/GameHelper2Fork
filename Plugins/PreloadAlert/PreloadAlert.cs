@@ -68,6 +68,12 @@ namespace PreloadAlert
             }
 
             this.preloads.Load(this.PreloadFileName);
+            if (!this.Settings.DefaultsAdded)
+            {
+                this.AddDefaultPreloads();
+                this.Settings.DefaultsAdded = true;
+            }
+
             this.onPreloadUpdated = CoroutineHandler.Start(this.OnPreloadsUpdated());
         }
 
@@ -196,6 +202,17 @@ namespace PreloadAlert
             ImGui.PopStyleColor();
         }
 
+        private void AddDefaultPreloads()
+        {
+            foreach (var (path, info) in DefaultPreloads.Load())
+            {
+                if (!this.preloads.Contains(path))
+                {
+                    this.preloads.Add(path, info, this.preloads.Count());
+                }
+            }
+        }
+
         private void DisplaySettings()
         {
             if (ImGui.CollapsingHeader(this.PluginText.Title("section.settings", "Settings", "PreloadAlertSettings")))
@@ -215,10 +232,14 @@ namespace PreloadAlert
             if (ImGui.CollapsingHeader(this.PluginText.Title("section.all_important_preloads", "All Important Preloads", "PreloadAlertAllImportantPreloads")))
             {
                 ImGui.InputText(this.PluginText.Label("preloads.filter", "Preload Alert List Filter", "PreloadAlertListFilter"), ref this.preloadListFilter, 200);
+                if (ImGui.Button(this.PluginText.Label("button.add_defaults", "Add missing default entries", "PreloadAlertAddDefaults")))
+                {
+                    this.AddDefaultPreloads();
+                }
+
                 if (this.preloads.Count() == 0)
                 {
-                    ImGui.Text(this.PluginText.T("preloads.none_found", "No important preload found. Did you forget to copy preload.txt " +
-                        "file in the preload alert plugin folder?"));
+                    ImGui.Text(this.PluginText.T("preloads.empty", "The list is empty."));
                 }
                 else
                 {
@@ -413,7 +434,8 @@ namespace PreloadAlert
                     }
                 }
 
-                this.preloadFoundList = preloadFound.Keys.Where(key => key.Enabled).OrderBy(data => data.Priority).ToList();
+                this.preloadFoundList = preloadFound.Keys.Where(key => key.Enabled).OrderBy(data => data.Priority)
+                    .DistinctBy(data => data.DisplayName).ToList();
                 if (writeToFile.Count > 0)
                 {
                     File.AppendAllLines(logFilePathname, writeToFile);

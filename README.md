@@ -56,7 +56,7 @@ The settings window has two core pages, **General** and **Plugins**, and one pag
 | --- | --- |
 | **Radar** | Reveals the area layout on the large map and minimap. Shows icons for monsters, chests, bosses and league content, and draws walkable paths to points of interest. You can add your own points of interest. |
 | **Atlas2** | Labels Atlas maps with their name, content and biome. Draws the shortest path to the map groups you choose, such as citadels, unique maps, Conqueror castles and player hideouts with valuable rewards. Also predicts Ritual rewards and shows Uncharted Waters ships and leylines. |
-| **PreloadAlert** | Warns you when chosen content is loaded in the current area. The list is empty by default, so you add the entries yourself. |
+| **PreloadAlert** | Warns you when chosen content is loaded in the current area. Comes with a list of area bosses, and you can add your own entries. |
 
 ### Loot
 

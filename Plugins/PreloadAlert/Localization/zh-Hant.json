@@ -22,7 +22,6 @@
   "preloads.header.path.tooltip": "要顯示在預載窗口中的預載路徑。按 Enter 保存更改。",
   "preloads.header.priority": "優先級",
   "preloads.header.priority.tooltip": "設置預載項優先級。數字越小越靠近預載窗口頂部。",
-  "preloads.none_found": "未找到重要預載項。是否忘記將 preload.txt 文件複製到預載警報插件目錄？",
   "section.all_important_preloads": "所有重要預載",
   "section.settings": "設置",
   "settings.description": "如果發現新的內容並想加入預載列表，可以使用 Core -> Data Visualization -> CurrentAreaLoadedFiles 功能。",

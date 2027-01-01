@@ -33,6 +33,7 @@
             {
                 this.preloads.Add(value);
                 this.indexes.Add(key, this.preloads.Count - 1);
+                this.isCacheValid = false;
                 return;
             }
 
@@ -103,6 +104,8 @@
         }
 
         public int Count() => this.preloads.Count;
+
+        public bool Contains(string key) => this.indexes.ContainsKey(key);
 
         public void Save(string filepathname)
         {

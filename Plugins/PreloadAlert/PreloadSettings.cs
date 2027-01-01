@@ -38,6 +38,12 @@ namespace PreloadAlert
         public bool Locked = false;
 
         /// <summary>
+        ///     Gets a value indicating whether the list that comes with the plugin was added. It is added
+        ///     once, so entries that the user deletes stay deleted.
+        /// </summary>
+        public bool DefaultsAdded = false;
+
+        /// <summary>
         ///     Position of the preload alert window.
         /// </summary>
         public Vector2 Pos = Vector2.Zero;

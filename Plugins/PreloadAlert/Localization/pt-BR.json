@@ -22,7 +22,6 @@
   "preloads.header.path.tooltip": "Caminho do pré-carregamento que você deseja mostrar na janela de pré-carregamento. Pressione Enter para salvar as alterações.",
   "preloads.header.priority": "Prioridade",
   "preloads.header.priority.tooltip": "Define a prioridade do pré-carregamento. Os números mais baixos aparecem na parte superior da janela de pré-carregamento.",
-  "preloads.none_found": "Nenhuma pré-carga importante encontrada. Você esqueceu de copiar o arquivo preload.txt na pasta do plugin de alerta de pré-carregamento?",
   "section.all_important_preloads": "Todos os pré-carregamentos importantes",
   "section.settings": "Configurações",
   "settings.description": "Se você encontrar algo novo e quiser adicioná-lo ao pré-carregamento, você pode usar o recurso Core -> Data Visualization -> CurrentAreaLoadedFiles.",
