@@ -6,6 +6,28 @@ Release names have two parts: `1.0-v1.0.12` is release `v1.0.12` for Path of Exi
 
 ## Path of Exile 2 1.0
 
+### [1.0-v1.0.14] - 2027-01-01
+
+**Added**
+
+- **ChaosTrialHelper**, a new plugin for the Trial of Chaos:
+  - Rates the three offered modifiers, marks the safest one and shows what each one does.
+  - Rates resistances, Chaos damage, elemental damage and energy shield from your character. Every rating can be changed.
+  - Lists the modifiers you have taken at the left screen edge. The list survives an overlay restart.
+  - Wagers are not rated.
+- **HealthBars:** rare and unique monsters with a dangerous modifier get their own healthbar color and a frame. 117 modifiers can be chosen, 22 are on by default.
+- **PreloadAlert:** a default list with 229 area bosses, rogue exiles, Azmeri spirits, strongboxes and the campaign supplies chest. Your own entries are kept.
+- **LootValue:** the large map shows up to three rewards per runestone, with their value and the number of runes needed.
+
+**Changed**
+
+- **PreloadAlert:** the window stays visible while the mouse is over it.
+
+**Fixed**
+
+- The overlay notices area changes again, and finds the files of the current area. PreloadAlert could not show anything without this.
+- **ConquerorHelper:** recruit offers are labelled again on the campaign map.
+
 ### [1.0-v1.0.13] - 2027-01-01
 
 **Added**
