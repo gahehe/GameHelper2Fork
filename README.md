@@ -1,206 +1,193 @@
 # GameHelper2
 
-GameHelper2 is a Windows x64 .NET overlay application with a plugin-based architecture. The main executable reads data from a running game process, renders an ImGui/ClickableTransparentOverlay UI, and loads plugins from the runtime `Plugins` directory.
+An overlay for Path of Exile 2 on Windows. It reads the running game's memory and draws maps, item prices, health bars and mission advice on top of the game. Every feature is a plugin that you can turn on or off.
 
-This guide is written for users who want to build and run the project from Visual Studio without using command-line tools.
+- **Game version:** Path of Exile 2 1.0
+- **Download:** [latest release](https://github.com/gahehe/GameHelper2Fork/releases/latest)
+- **What changed:** [CHANGELOG.md](https://github.com/gahehe/GameHelper2Fork/blob/main/CHANGELOG.md)
 
-## Required Tools
+This is a fork of [Gordin/GameHelper2](https://github.com/Gordin/GameHelper2), based on its version 2.8.0. It is free. If you paid for it, you were scammed.
 
-Install these items before opening the project:
+**Contents:** [Before you start](#before-you-start) | [Install](#install) | [First run](#first-run) | [Plugins](#plugins) | [Settings and updates](#settings-and-updates) | [Troubleshooting](#troubleshooting) | [Build from source](#build-from-source) | [Write a plugin](#write-a-plugin) | [Maintain the project](#maintain-the-project) | [Credits](#credits)
 
-- [Visual Studio](https://visualstudio.microsoft.com/downloads/) for Windows. Visual Studio Community is enough.
-- Visual Studio workload: [.NET desktop development](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-community?view=visualstudio).
-- [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The Desktop Runtime alone is not enough for compiling; the SDK is required.
-- The project source code. You can download it as a ZIP from the repository page, use [GitHub Desktop](https://desktop.github.com/), or use Visual Studio's `Clone a repository` screen.
+## Before you start
 
-If Visual Studio reports that `net10.0-windows` is not supported, update Visual Studio and install the .NET 10 SDK from the link above.
+**Use it at your own risk.** This is a third-party tool that reads the game's memory, and using it may put your account at risk.
 
-## Project Settings
+**Some plugins press keys or click for you.** All plugins are on after a fresh install, including these three:
 
-- Solution file: [`GameOverlay.sln`](GameOverlay.sln)
-- Target framework: `net10.0-windows`
-- Runtime identifier: `win-x64`
-- Build platform shown in Visual Studio: `Any CPU`
-- Actual output architecture: x64
-- Main application project: [`GameHelper/GameHelper.csproj`](GameHelper/GameHelper.csproj)
-- Launcher project: [`Launcher/Launcher.csproj`](Launcher/Launcher.csproj)
-- Shared runtime setting: [`Directory.Build.props`](Directory.Build.props)
-- NuGet package configuration: [`NuGet.config`](NuGet.config)
+| Plugin | What it does on its own |
+| --- | --- |
+| AutoHotKeyTrigger | Presses `1` at 80% life or less and `2` at 30% mana or less, whenever you are outside town and hideout. |
+| PickupHelper | Left-clicks matching items under your cursor, only while you hold `F5`. |
+| QuickStash | Moves the cursor and Ctrl+clicks your backpack items, only after you press `F4`. |
 
-The solution platform is named `Any CPU`, but the projects set `PlatformTarget` to `x64` and the repository sets `RuntimeIdentifier` to `win-x64`.
+Turn off the ones you don't want in **Plugins** before you leave town.
 
-## Open The Project
+The overlay closes itself after 20 seconds in a PvP battle royale area.
 
-1. Start Visual Studio.
-2. Choose `Open a project or solution`.
-3. Select [`GameOverlay.sln`](GameOverlay.sln) from the repository root.
-4. Wait for Visual Studio to finish loading the solution.
-5. If Visual Studio asks whether to restore NuGet packages, allow it.
+## Install
 
-Open the solution file, not an individual `.csproj` file. Building only the main project can skip the launcher and plugin copy steps.
+You need 64-bit Windows, administrator rights and the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
-## Restore Packages
+1. Download the zip from the [latest release](https://github.com/gahehe/GameHelper2Fork/releases/latest).
+2. Extract it. You get a folder named `GameHelper`.
+3. Run `Launcher.exe` from that folder and accept the administrator prompt.
+4. Start the game. The overlay attaches once the game window is open.
 
-Visual Studio usually restores packages automatically. If it does not:
+The launcher starts a copy of `GameHelper.exe` under a random name, so that is the name you see in Task Manager.
 
-1. In `Solution Explorer`, right-click the solution `GameOverlay`.
-2. Select `Restore NuGet Packages`.
-3. Wait until the restore operation finishes without errors.
+## First run
 
-Keep [`NuGet.config`](NuGet.config) in the repository root. The project uses it during package restore.
+| Key | Action |
+| --- | --- |
+| `F12` | Show or hide the settings window |
+| `F9` | Pause or resume all plugins |
 
-## Build In Visual Studio
+Both keys can be changed in **General > Input Config**.
 
-1. In the Visual Studio toolbar, select `Release`.
-2. Keep the platform as `Any CPU`.
-3. Open the top menu `Build`.
-4. Select `Rebuild Solution`.
-5. Wait for `Build succeeded` in the Output window.
+The settings window has two core pages, **General** and **Plugins**, and one page for each enabled plugin. To quit, close the settings window with its X button and confirm.
 
-For normal use, build `Release`. Use `Debug` only when developing or debugging the code.
+## Plugins
 
-## Expected Build Output
+### Maps and navigation
 
-After a successful `Release` build, the runnable application is created here:
+| Plugin | What it does |
+| --- | --- |
+| **Radar** | Reveals the area layout on the large map and minimap. Shows icons for monsters, chests, bosses and league content, and draws walkable paths to points of interest. You can add your own points of interest. |
+| **Atlas2** | Labels Atlas maps with their name, content and biome. Draws the shortest path to the map groups you choose, such as citadels, unique maps, Conqueror castles and player hideouts with valuable rewards. Also predicts Ritual rewards and shows Uncharted Waters ships and leylines. |
+| **PreloadAlert** | Warns you when chosen content is loaded in the current area. The list is empty by default, so you add the entries yourself. |
 
-```text
-GameHelper\bin\Release\net10.0-windows\win-x64\
-```
+### Loot
 
-That folder should contain files such as:
+| Plugin | What it does |
+| --- | --- |
+| **LootValue** | Shows prices on ground items, stash, inventory, Ritual rewards, the Currency Exchange and runestones. Lists valuable ground items with an arrow towards each one. Prices come from poe2scout or poe.ninja, for the league of your character. Inventory prices are off by default. |
+| **PickupHelper** | Picks up the item under your cursor while you hold `F5`, if it matches your whitelist, categories or rarities. Press `Insert` to add the hovered item to the whitelist. It never moves the cursor. |
+| **QuickStash** | Press `F4` with your inventory and a stash or NPC shop open to move your backpack items there. Mark the slots to keep in its settings first. |
 
-```text
-GameHelper.exe
-Launcher.exe
-GameHelper.dll
-GameOffsets.dll
-cimgui.dll
-Plugins\
-```
+### Combat
 
-The `Plugins` folder should contain the built plugin folders:
+| Plugin | What it does |
+| --- | --- |
+| **HealthBars** | Draws health and energy shield bars for monsters and players, with optional culling range. Turn off the game's own health bars for the best result. |
+| **PlayerBuffBar** | Shows your buffs, charges, rage and totems in up to four buff bars, with durations and stacks. |
+| **AutoHotKeyTrigger** | Presses a key when your conditions are met, such as low life or a missing buff. Can also disconnect you at low life, which is off by default. Does not work with a controller. |
 
-```text
-Plugins\AutoHotKeyTrigger\
-Plugins\HealthBars\
-Plugins\PreloadAlert\
-Plugins\Radar\
-```
+### League mechanics and trials
 
-## Run The Program
+| Plugin | What it does |
+| --- | --- |
+| **ConquerorHelper** | Suggests which troops to bring to a Conqueror mission and where to place them, in the campaign and on the Atlas. Win and loss numbers are rough estimates. If it says your army is not loaded, open your Bastion once. |
+| **SekhemaHelper** | Scores the rooms of the Trial of the Sekhemas and marks the best path. Also marks portals, levers, crystals and chests. Comes with a Default and a No-Hit profile. Room scores and the best path are not available with a controller. |
+| **RitualWispAlert** | Draws the range of Ritual wisps and changes the circle's color when you are inside it. |
 
-Recommended launch method:
+## Settings and updates
 
-1. In File Explorer, open:
+**Updates.** The overlay checks for a new release at startup and every 15 minutes, then offers **Update and restart**. Your settings and edited files are kept, and a failed update restores the previous version. You can turn the checks off in **General > Updates**. Releases older than `1.0-v1.0.9` have to be updated by hand.
 
-```text
-GameHelper\bin\Release\net10.0-windows\win-x64\
-```
+**Language.** Choose one of 11 languages in **General > Language**. Untranslated text, including most of Atlas2, stays in English. If characters show as boxes, turn on **Universal Font** in **General > Change Fonts**.
 
-2. Double-click `Launcher.exe`.
-3. If Windows asks for administrator permission, accept it.
+**Files.** Settings are saved when you hide the settings window or quit. They are stored next to `Launcher.exe`:
 
-You can also start `GameHelper.exe` directly from the same folder, but `Launcher.exe` is the intended entry point because it prepares and starts GameHelper.
+| Path | Content |
+| --- | --- |
+| `configs\core_settings.json` | Core settings |
+| `configs\plugins.json` | Which plugins are on |
+| `Plugins\<Name>\config\` | Settings of each plugin |
+| `Plugins\Radar\important_tgt_files.txt` | Radar points of interest, including yours |
+| `Error.log` | Details of the last crashes |
 
-Do not run `Launcher.exe` from `Launcher\bin\...` unless you know what you are doing. The launcher expects to be next to `GameHelper.exe`; the correctly copied launcher is in the `GameHelper\bin\<Configuration>\net10.0-windows\win-x64\` folder.
-
-If the target game is running as administrator, start GameHelper as administrator too. The application manifest requests administrator privileges for the main executable.
-
-## Solution Projects
-
-The Visual Studio solution builds these projects:
-
-- `GameHelper` - main overlay executable.
-- `GameOffsets` - game offset/native structure definitions.
-- `Launcher` - launcher/update wrapper copied into the main output folder.
-- `AutoHotKeyTrigger` - plugin.
-- `HealthBars` - plugin.
-- `PreloadAlert` - plugin.
-- `Radar` - plugin and plugin assets.
-
-Additional folders such as `Plugins/SamplePluginTemplate` and `Plugins/WorldDrawing` are present in the repository but are not included in the solution build by default.
-
-## Why Rebuild The Whole Solution
-
-A full solution build is required because several projects have Visual Studio/MSBuild copy steps:
-
-- `Launcher` copies `Launcher.exe` and its required DLLs into the main GameHelper output folder.
-- Plugin projects copy their DLLs and assets into `GameHelper\bin\<Configuration>\net10.0-windows\win-x64\Plugins\<PluginName>\`.
-- `GameHelper` copies repository documentation into the output folder when present.
-
-If you build only `GameHelper`, the application may start without the launcher, plugin DLLs, or plugin assets.
-
-## Creating A Release
-
-When asked to "create a new release with version vX.Y.Z", use this procedure:
-
-1. Find the latest semantic-version release tag and review every commit after
-   it with `git log <latest-tag>..HEAD`.
-2. Add a dated `X.Y.Z` section to [`CHANGELOG.md`](CHANGELOG.md) that summarizes
-   those commits.
-3. Update `Version`, `AssemblyVersion`, and `FileVersion` in
-   [`GameHelper/GameHelper.csproj`](GameHelper/GameHelper.csproj). Use `X.Y.Z`
-   for `Version` and `X.Y.Z.0` for the assembly and file versions.
-4. Build the whole solution in Release mode and resolve any compilation errors.
-5. Commit the changelog, project version, and any release-procedure documentation
-   as a release commit named `Bump to X.Y.Z`. Do not include unrelated working-tree
-   changes.
-6. Tag the release commit with `vX.Y.Z`, then force-update the local `latest` tag
-   to point to the same commit.
-7. Run `create_release.bat vX.Y.Z` from the repository root. Confirm that it
-   creates `GameHelper2_vX.Y.Z.zip` and that the archive contains a top-level
-   `GameHelper` folder.
-
-The overlay checks the latest release of `gahehe/GameHelper2Fork` and offers it
-when its tag is newer than the tag the running build was made from. For this to work:
-
-- Name the tag `vX.Y.Z` or `<game version>-vX.Y.Z`, for example `1.0-v1.0.9`.
-- Build the archive with `create_release.bat <tag>`, which stamps the tag into
-  the build. Builds without a tag never check for updates.
-  It also writes `release-files.json`, which updates need to keep the changes
-  users made to released files (Radar POIs, JSON files, translations, icons).
-- Attach the zip to the GitHub release.
-
-Creating the commit and tags is local only; pushing the commit, tags, or release
-artifact requires a separate explicit request.
-
-## Runtime Configuration
-
-Runtime settings are generated next to the executable when the program runs:
-
-```text
-configs\core_settings.json
-configs\plugins.json
-Plugins\<PluginName>\config\
-```
-
-These files are local runtime data and are ignored by Git.
+Back up these files before you extract a release over an existing folder by hand.
 
 ## Troubleshooting
 
-`The current .NET SDK does not support targeting .NET 10.0`
+| Problem | Try this |
+| --- | --- |
+| Nothing happens, or Windows asks for .NET | Install the .NET 10 **Runtime** for Windows **x64**. |
+| `GameHelper.exe was not found` | Run `Launcher.exe` from the folder that also contains `GameHelper.exe`. |
+| The overlay starts but shows nothing in game | Press `F9` in case plugins are paused. If the game was just patched, wait for a new release, because patches often move the data the overlay reads. |
+| Radar icons are missing | Open the Radar settings, click anywhere on the window and hide it again. |
+| Radar icons drift on the large map | Adjust **Large Map Fix** in the Radar settings. |
+| No prices | Check the league and price source in the LootValue settings, then press **Refresh prices now**. |
+| Low frame rate | Turn off plugins you don't use. **General > Misc Tools > Performance Profiler** shows what is slow. |
 
-Install the [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), update Visual Studio, restart Visual Studio, and reopen [`GameOverlay.sln`](GameOverlay.sln).
+## Build from source
 
-`NuGet packages did not restore`
+You need the [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Visual Studio is optional.
 
-Use `Solution Explorer > right-click GameOverlay > Restore NuGet Packages`. Also check `Tools > NuGet Package Manager > Package Manager Settings > Package Sources` and make sure `nuget.org` is enabled.
+```powershell
+dotnet build GameOverlay.sln -c Release
+```
 
-`Build succeeded, but plugins are missing`
+In Visual Studio, open `GameOverlay.sln`, select `Release` and choose **Build > Rebuild Solution**.
 
-Use `Build > Rebuild Solution`, not `Build Project`. Then check the `Plugins` folder under the `GameHelper` output directory.
+Then run `Launcher.exe` from:
 
-`Launcher says GameHelper.exe was not found`
+```text
+GameHelper\bin\Release\net10.0-windows\win-x64\
+```
 
-You probably started the launcher from the wrong folder. Open `GameHelper\bin\<Configuration>\net10.0-windows\win-x64\` and run the `Launcher.exe` located there.
+- **Always build the whole solution.** The launcher and plugins copy themselves into that folder when they build. Building only `GameHelper` leaves them out.
+- **Close the overlay first.** A running overlay locks the files.
+- **Your own builds never check for updates.** Only builds made by `create_release.bat` do.
 
-`Overlay does not attach to the game`
+### Project layout
 
-Run GameHelper with the same privilege level as the game. If the game is elevated, run GameHelper as administrator.
+| Path | Content |
+| --- | --- |
+| `GameHelper/` | The overlay: game reading, rendering, settings and plugin loading |
+| `GameOffsets/` | Memory layouts and the patterns used to find game data |
+| `Launcher/` | Starts the overlay and installs updates |
+| `Plugins/` | One project per plugin |
+| `CLAUDE.md` | Architecture notes and code conventions |
 
-## Useful Official Links
+`SamplePluginTemplate`, `WorldDrawing` and `RunecraftHelper` are in `Plugins/` but are not part of the solution.
 
-- [Visual Studio downloads](https://visualstudio.microsoft.com/downloads/)
-- [Install Visual Studio and choose workloads](https://learn.microsoft.com/en-us/visualstudio/install/install-visual-studio?view=visualstudio)
-- [.NET desktop development workload](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-community?view=visualstudio)
-- [.NET 10 SDK downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+## Write a plugin
+
+1. Copy `Plugins/SamplePluginTemplate/Changeme` to `Plugins/<Name>` and rename the project, classes and namespace. The DLL must have the same name as its folder.
+2. Keep exactly one `sealed` class that derives from `PCore<TSettings>`.
+3. Implement `OnEnable`, `OnDisable`, `DrawSettings`, `DrawUI` and `SaveSettings`. `DrawUI` runs every frame, so keep it fast.
+4. Read game data through `Core`, for example `Core.States` and `Core.Process`.
+5. Add the project to `GameOverlay.sln` and build the solution.
+
+Debug builds have a **Reload Plugin** section in **General** that unloads and loads a single plugin while the overlay runs. To find the data you need, use **Data Visualization** and **Game UiExplorer** in **General > Misc Tools**.
+
+Put user-facing text in `Plugins/<Name>/Localization/en-US.json`. See the [localization guide](GameHelper/Localization/README.md).
+
+To add a plugin from another repository, clone it into `Plugins/`. `pull-external-plugins.bat` updates all plugins added this way.
+
+## Maintain the project
+
+### After a game patch
+
+1. Start the overlay with the game running and open **General > Misc Tools > OffsetHelper**. It shows which patterns and offsets no longer match.
+2. Fix patterns in `GameOffsets/StaticOffsetsPatterns.cs` and field offsets in `GameOffsets/Objects/`. Some plugins, such as Atlas2, keep offsets of their own.
+3. Rebuild and check the result in game.
+
+Set the environment variable `GH_OFFSET_DUMP` to a file path to write the OffsetHelper results to that file.
+
+### Publish a release
+
+Tags look like `<game version>-v<release version>`, for example `1.0-v1.0.12`. The release version restarts at `v1.0.0` when the game version changes.
+
+1. Add a section for the new tag to `CHANGELOG.md` and commit it.
+2. Tag the commit.
+3. Build the zip from the repository root:
+
+   ```powershell
+   .\create_release.bat <tag>
+   ```
+
+4. Push the commit and the tag.
+5. Create a GitHub release for the tag in `gahehe/GameHelper2Fork`, attach the zip and mark it as the latest release. The release notes are shown in the update popup, so write them for players.
+
+Always use the script. It stamps the tag into the build and adds `release-files.json`, which updates need to keep user changes.
+
+## Credits
+
+- [Gordin/GameHelper2](https://github.com/Gordin/GameHelper2), the project this fork is based on, and everyone who contributed to it.
+- MordWraith for [PlayerBuffBar](https://github.com/MordWraith/PlayerBuffBar), with icons from [poe2db.tw](https://poe2db.tw/).
+- [mooltik/poe2-helper](https://github.com/mooltik/poe2-helper) for Radar landmarks, used under the [MIT License](Plugins/Radar/CREDITS.md).
+- [poe2scout](https://poe2scout.com) and [poe.ninja](https://poe.ninja) for item prices.
