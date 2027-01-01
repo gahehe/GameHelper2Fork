@@ -70,7 +70,7 @@ The settings window has two core pages, **General** and **Plugins**, and one pag
 
 | Plugin | What it does |
 | --- | --- |
-| **HealthBars** | Draws health and energy shield bars for monsters and players, with optional culling range. Turn off the game's own health bars for the best result. |
+| **HealthBars** | Draws health and energy shield bars for monsters and players, with optional culling range. Warns about dangerous modifiers on rare and unique monsters, and you choose which ones. Turn off the game's own health bars for the best result. |
 | **PlayerBuffBar** | Shows your buffs, charges, rage and totems in up to four buff bars, with durations and stacks. |
 | **AutoHotKeyTrigger** | Presses a key when your conditions are met, such as low life or a missing buff. Can also disconnect you at low life, which is off by default. Does not work with a controller. |
 

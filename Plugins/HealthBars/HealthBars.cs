@@ -35,6 +35,7 @@ namespace HealthBars
         private int poiMonsterConfigToAdd = 0;
         private float graduationsThickness = 0f;
         private Vector2 fontSize = Vector2.Zero;
+        private string modFilter = string.Empty;
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
 
@@ -104,6 +105,11 @@ namespace HealthBars
 
                     ImGui.EndTabBar();
                 }
+            }
+
+            if (ImGui.CollapsingHeader(this.PluginText.Title("section.mod_warnings", "Modifier Warnings", "HealthBarsModWarnings")))
+            {
+                this.DrawModWarningSettings();
             }
 
             if (ImGui.CollapsingHeader(this.PluginText.Title("section.poi_configuration", "POI Configuration", "HealthBarsPoiConfiguration")))
@@ -279,6 +285,7 @@ namespace HealthBars
                 this.Settings = JsonConvert.DeserializeObject<HealthBarsSettings>(content) ?? new HealthBarsSettings();
             }
 
+            this.Settings.WarnedMods ??= MonsterMods.Defaults();
             for (var i = 0; i < this.textureToValidate.Count; i++)
             {
                 if (!this.textures.TextureKeys.Contains(this.textureToValidate[i]))
@@ -373,6 +380,83 @@ namespace HealthBars
             {
                 ptr.AddText(start - this.fontSize, ImGuiHelper.Color(healthbarConfig.TextColor),
                     this.healthToHumanReadable(hComp.Health.Current + hComp.Ward.Current + hComp.EnergyShield.Current));
+            }
+
+            if (this.Settings.ShowModWarnings && entity.EntityType == EntityTypes.Monster && entity.EntityState != EntityStates.MonsterFriendly)
+            {
+                this.DrawModWarnings(ptr, entity, new Vector2(location.X, healthbarConfig.ShowText ? start.Y - this.fontSize.Y : start.Y));
+            }
+        }
+
+        /// <summary>
+        ///     Stacks the chosen modifiers of a rare or unique monster above its healthbar.
+        /// </summary>
+        private void DrawModWarnings(ImDrawListPtr ptr, Entity entity, Vector2 bottomCenter)
+        {
+            if (!entity.TryGetComponent<ObjectMagicProperties>(out var magic) || magic.Rarity < Rarity.Rare)
+            {
+                return;
+            }
+
+            foreach (var id in magic.ModNames)
+            {
+                if (MonsterMods.FamilyOf(id) is not { } family || !this.Settings.WarnedMods!.Contains(family))
+                {
+                    continue;
+                }
+
+                var mod = MonsterMods.All[family];
+                var text = this.PluginText.T($"mod.{family}.name", mod.Name);
+                if (this.Settings.ShowModHints && mod.Hint.Length > 0)
+                {
+                    text = $"{text}: {this.PluginText.T($"mod.{family}.hint", mod.Hint)}";
+                }
+
+                var size = ImGui.CalcTextSize(text);
+                bottomCenter.Y -= size.Y + 2f;
+                var position = new Vector2(bottomCenter.X - (size.X / 2f), bottomCenter.Y);
+                ptr.AddRectFilled(position - new Vector2(4f, 1f), position + size + new Vector2(4f, 1f), 0xC0000000, 3f);
+                ptr.AddText(position, ImGuiHelper.Color(this.Settings.ModWarningColor), text);
+            }
+        }
+
+        private void DrawModWarningSettings()
+        {
+            ImGui.Checkbox(this.PluginText.Label("settings.show_mod_warnings", "Show chosen modifiers above rare and unique monsters", "HealthBarsShowModWarnings"), ref this.Settings.ShowModWarnings);
+            ImGuiHelper.ToolTip(this.PluginText.T("settings.show_mod_warnings.tooltip", "Needs the rare or unique healthbar to be enabled."));
+            ImGui.Checkbox(this.PluginText.Label("settings.show_mod_hints", "Add a short effect after the name", "HealthBarsShowModHints"), ref this.Settings.ShowModHints);
+            ImGui.ColorEdit4(this.PluginText.Label("settings.mod_warning_color", "Text color", "HealthBarsModWarningColor"), ref this.Settings.ModWarningColor);
+            ImGui.InputText(this.PluginText.Label("settings.mod_filter", "Search", "HealthBarsModFilter"), ref this.modFilter, 64);
+            if (ImGui.Button(this.PluginText.Label("button.reset_mods", "Reset to defaults", "HealthBarsResetMods")))
+            {
+                this.Settings.WarnedMods = MonsterMods.Defaults();
+            }
+
+            foreach (var (family, mod) in MonsterMods.All)
+            {
+                var name = this.PluginText.T($"mod.{family}.name", mod.Name);
+                var description = mod.Description.Length == 0 ? string.Empty : this.PluginText.T($"mod.{family}.description", mod.Description);
+                if (!name.Contains(this.modFilter, StringComparison.OrdinalIgnoreCase) &&
+                    !description.Contains(this.modFilter, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var isWarned = this.Settings.WarnedMods!.Contains(family);
+                if (ImGui.Checkbox($"{name}##HealthBarsMod{family}", ref isWarned))
+                {
+                    _ = isWarned ? this.Settings.WarnedMods.Add(family) : this.Settings.WarnedMods.Remove(family);
+                }
+
+                if (description.Length > 0)
+                {
+                    // Not TextWrapped: it would format the '%' in these texts.
+                    ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
+                    ImGui.PushTextWrapPos(0f);
+                    ImGui.TextUnformatted(description);
+                    ImGui.PopTextWrapPos();
+                    ImGui.PopStyleColor();
+                }
             }
         }
 

@@ -5,6 +5,7 @@
 namespace HealthBars
 {
     using System.Collections.Generic;
+    using System.Numerics;
     using GameHelper.Plugin;
 
     /// <summary>
@@ -46,6 +47,27 @@ namespace HealthBars
         ///     Gets a value indicating if user want to see mana on the healthbar rather than energyshield.
         /// </summary>
         public bool ShowManaRatherThanESOnSelf = false;
+
+        /// <summary>
+        ///     Write the chosen modifiers above the healthbar of rare and unique monsters.
+        /// </summary>
+        public bool ShowModWarnings = true;
+
+        /// <summary>
+        ///     Add a short effect after the modifier name.
+        /// </summary>
+        public bool ShowModHints = true;
+
+        /// <summary>
+        ///     Text color of the modifier warnings.
+        /// </summary>
+        public Vector4 ModWarningColor = new(1f, 0.45f, 0.35f, 1f);
+
+        /// <summary>
+        ///     Modifier families to warn about. Null until the defaults are filled in, because a default
+        ///     set would be merged with the saved one and bring back what the user turned off.
+        /// </summary>
+        public HashSet<string>? WarnedMods;
 
         /// <summary>
         ///     Healthbar config for monsters.
