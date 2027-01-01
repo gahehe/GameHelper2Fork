@@ -6,6 +6,29 @@ Release names have two parts: `1.0-v1.0.12` is release `v1.0.12` for Path of Exi
 
 ## Path of Exile 2 1.0
 
+### [1.0-v1.0.15] - 2027-01-01
+
+**Added**
+
+- **OffsetHelper** finds more of what a game patch breaks:
+  - It compares values that have to agree, for the core and for five plugins, and often names the new position.
+  - Structures with values that nothing verified are shown as "Partly checked" instead of intact.
+- `GameHelper.exe --check` tests the patterns and offsets without the overlay window. The README explains how to use it.
+
+**Changed**
+
+- The environment variable `GH_OFFSET_DUMP` is replaced by `GameHelper.exe --check`.
+
+**Fixed**
+
+- **Radar:** the map no longer disappears when the game reorders its windows. The same fix applies to the Currency Exchange and Ritual windows in LootValue, the honour and water display in SekhemaHelper, and the Conqueror mission window in Atlas2.
+- The list of character and monster stats matches the current game version. **ChaosTrialHelper** and **SekhemaHelper** rated with wrong resistances, life and energy shield. Flask charges, rage, hidden monsters and "cannot be damaged" were read from the wrong stats too.
+- **OffsetHelper:** correct values under Recovery hints no longer show Life as degraded.
+
+**After the update**
+
+- If you added monster markers that filter by a stat, choose the stat again. The saved number now means a different stat.
+
 ### [1.0-v1.0.14] - 2027-01-01
 
 **Added**
@@ -176,6 +199,8 @@ This release and older ones have to be installed by hand.
 ### [0.5.5-v1.0.1] - 2026-10-09
 
 **Changed**
+[1.0-v1.0.15]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.15
+[1.0-v1.0.14]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.14
 
 - **LootValue:** runestone prices on the map use your chosen display currency instead of always Exalted Orbs.
 
