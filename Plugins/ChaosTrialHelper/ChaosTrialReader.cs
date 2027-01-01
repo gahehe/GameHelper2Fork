@@ -6,6 +6,7 @@ namespace ChaosTrialHelper
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Text.RegularExpressions;
 
     /// <summary>One row of UltimatumModifiers.dat.</summary>
@@ -14,6 +15,11 @@ namespace ChaosTrialHelper
     /// <param name="Tier">Tier from 1 to 5.</param>
     /// <param name="Description">Effect as the game describes it.</param>
     internal sealed record TrialModifier(string Family, string Name, int Tier, string Description);
+
+    /// <summary>The modifiers taken in one trial.</summary>
+    /// <param name="Area">Area hash of the trial.</param>
+    /// <param name="Modifiers">The taken modifiers.</param>
+    internal sealed record ChosenModifiers(string Area, TrialModifier[] Modifiers);
 
     /// <summary>The Trialmaster's offer.</summary>
     internal sealed class TrialOffer
@@ -26,6 +32,13 @@ namespace ChaosTrialHelper
 
         /// <summary>Gets the modifiers taken in earlier rounds.</summary>
         public TrialModifier[] Held { get; init; } = [];
+
+        /// <summary>Gets the choice the player clicked, or null.</summary>
+        public TrialModifier? Selected { get; init; }
+
+        /// <summary>The modifiers in effect once the selected choice is taken. It replaces a lower tier of the same family.</summary>
+        public TrialModifier[] HeldAfterChoice()
+            => this.Selected == null ? this.Held : [.. this.Held.Where(h => h.Family != this.Selected.Family), this.Selected];
     }
 
     /// <summary>
@@ -52,6 +65,7 @@ namespace ChaosTrialHelper
         private const int ChoicesChild = 2;
         private const int ChoiceRows = 0x350;
         private const int ChoiceRow = 0x568;
+        private const int SelectedRow = 0x6D8;
 
         // UltimatumModifiers.dat row.
         private const int RowId = 0x00;
@@ -144,7 +158,17 @@ namespace ChaosTrialHelper
                 }
             }
 
-            return new TrialOffer { Element = element, Choices = choices, Held = held.ToArray() };
+            // The row can still be the choice of the last round, so it only counts when it is offered now.
+            var selected = memory.Read(list + SelectedRow, 8) is { } selectedRow
+                ? Array.IndexOf(rows, BitConverter.ToInt64(selectedRow, 0))
+                : -1;
+            return new TrialOffer
+            {
+                Element = element,
+                Choices = choices,
+                Held = held.ToArray(),
+                Selected = selected >= 0 && selected % 2 == 0 ? choices[selected / 2].Item2 : null,
+            };
         }
 
         private TrialModifier? ReadModifier(long row)

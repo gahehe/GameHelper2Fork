@@ -80,7 +80,7 @@ The settings window has two core pages, **General** and **Plugins**, and one pag
 | --- | --- |
 | **ConquerorHelper** | Suggests which troops to bring to a Conqueror mission and where to place them, in the campaign and on the Atlas. Win and loss numbers are rough estimates. Also labels open recruit offers on the campaign map with their cost. If it says your army is not loaded, open your Bastion once. |
 | **SekhemaHelper** | Scores the rooms of the Trial of the Sekhemas and marks the best path. Also marks portals, levers, crystals and chests. Comes with a Default and a No-Hit profile. Room scores and the best path are not available with a controller. |
-| **ChaosTrialHelper** | Rates the three modifiers the Trialmaster offers in the Trial of Chaos, marks the safest one and says why. Resistances, Chaos damage and energy shield are rated from your character. You can change every rating. Wagers are not rated. |
+| **ChaosTrialHelper** | Rates the three modifiers the Trialmaster offers in the Trial of Chaos, marks the safest one and says why. Resistances, Chaos damage and energy shield are rated from your character. You can change every rating. Lists the modifiers you have taken at the left screen edge. Wagers are not rated. |
 | **RitualWispAlert** | Draws the range of Ritual wisps and changes the circle's color when you are inside it. |
 
 ## Settings and updates

@@ -190,6 +190,7 @@ namespace PreloadAlert
                 }
             }
 
+            OverlayLayout.Reserve("PreloadAlert", this.Settings.Pos, this.Settings.Pos + this.Settings.Size);
             ImGui.End();
             ImGui.PopStyleVar();
             ImGui.PopStyleColor();

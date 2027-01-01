@@ -647,6 +647,7 @@
                         this.Settings.ResourceFixedPosition,
                         rowWidth);
                     this.DrawIconRow(draw, resourceRow, topLeft, this.Settings.ResourceIconSize, this.Settings.ResourceIconSpacing, resourceOnly: true);
+                    this.ReserveRow("PlayerBuffBar.Resources", resourceRow.Count, topLeft, this.Settings.ResourceIconSize, this.Settings.ResourceIconSpacing);
                 }
             }
 
@@ -682,12 +683,20 @@
                         bar.FixedPosition,
                         rowWidth);
                     this.DrawIconRow(draw, buffRow, topLeft, bar.IconSize, bar.IconSpacing, resourceOnly: false);
+                    this.ReserveRow($"PlayerBuffBar.{barIndex}", buffRow.Count, topLeft, bar.IconSize, bar.IconSpacing);
                 }
             }
         }
 
         private float GetRowWidth(int count, float iconSize, float spacing) =>
             count * iconSize + Math.Max(0, count - 1) * spacing;
+
+        private void ReserveRow(string id, int count, Vector2 topLeft, float iconSize, float spacing)
+        {
+            // Durations are written below the icons.
+            var size = new Vector2(this.GetRowWidth(count, iconSize, spacing), iconSize + ImGui.GetTextLineHeight() + 2f);
+            OverlayLayout.Reserve(id, topLeft, topLeft + size);
+        }
 
         private void DrawIconRow(
             ImDrawListPtr draw,

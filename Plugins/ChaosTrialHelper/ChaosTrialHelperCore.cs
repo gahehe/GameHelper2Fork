@@ -22,21 +22,33 @@ namespace ChaosTrialHelper
     {
         private const string TrialArea = "G3_10";
         private const int ReadIntervalMs = 250;
+        private const int OfferReadIntervalMs = 50;
 
         private static readonly TrialRating[] Choices = Enum.GetValues<TrialRating>();
+
+        // Shown while the settings are open, to place the list outside of a trial.
+        private static readonly TrialModifier[] SampleModifiers = new[] { "MonsterBuffCannotBeSlowed", "MonsterBuffElementalDamage", "RotatingPyramidDaemon" }
+            .Select(family => new TrialModifier(family, ChaosTrialRating.Rules[family].Name, 1, ChaosTrialRating.Rules[family].Description))
+            .ToArray();
 
         private ChaosTrialMemory? memory;
         private ChaosTrialReader? reader;
         private TrialOffer? offer;
         private TrialVerdict[] verdicts = [];
+        private ChosenModifiers chosen = new(string.Empty, []);
+        private bool isInTrial;
+        private long settingsDrawnMs = -1000;
         private int best = -1;
         private long nextReadMs;
 
         private string SettingsPath => Path.Join(this.DllDirectory, "config", "settings.txt");
 
+        private string ChosenPath => Path.Join(this.DllDirectory, "config", "chosen.json");
+
         /// <inheritdoc/>
         public override void OnEnable(bool isGameOpened)
         {
+            this.LoadChosen();
             if (!File.Exists(this.SettingsPath))
             {
                 return;
@@ -78,9 +90,18 @@ namespace ChaosTrialHelper
         /// <inheritdoc/>
         public override void DrawSettings()
         {
+            this.settingsDrawnMs = Environment.TickCount64;
             var changed = false;
             changed |= ImGui.Checkbox(this.PluginText.Label("settings.marks", "Mark the choices on the offer", "ctMarks"), ref this.Settings.ShowMarks);
             changed |= ImGui.Checkbox(this.PluginText.Label("settings.panel", "Show the reasons beside the offer", "ctPanel"), ref this.Settings.ShowPanel);
+            changed |= ImGui.Checkbox(this.PluginText.Label("settings.chosen", "List the modifiers you have taken at the left screen edge", "ctChosen"), ref this.Settings.ShowChosen);
+            if (this.Settings.ShowChosen)
+            {
+                changed |= ImGui.Checkbox(this.PluginText.Label("settings.chosen_descriptions", "Add their descriptions", "ctChosenDescriptions"), ref this.Settings.ShowChosenDescriptions);
+                ImGui.SliderFloat(this.PluginText.Label("settings.chosen_top", "List vertical position (%)", "ctChosenTop"), ref this.Settings.ChosenTopPercent, 0f, 90f, "%.0f");
+                changed |= ImGui.IsItemDeactivatedAfterEdit();
+            }
+
             if (ImGui.CollapsingHeader(this.PluginText.Title("settings.ratings", "Modifier ratings", "ctRatings")))
             {
                 ImGui.TextWrapped(this.PluginText.T(
@@ -109,7 +130,17 @@ namespace ChaosTrialHelper
         public override void DrawUI()
         {
             this.UpdateOffer();
-            if (this.offer == null || !IsGameOrOverlayForeground())
+            if (!IsGameOrOverlayForeground())
+            {
+                return;
+            }
+
+            if (this.Settings.ShowChosen)
+            {
+                this.DrawChosen();
+            }
+
+            if (this.offer == null)
             {
                 return;
             }
@@ -175,8 +206,9 @@ namespace ChaosTrialHelper
         {
             var state = Core.States.InGameStateObject;
             var gameUi = state.GameUi.Address.ToInt64();
-            if (Core.States.GameCurrentState != GameStateTypes.InGameState || gameUi == 0 ||
-                !string.Equals(state.CurrentWorldInstance.AreaDetails.Id, TrialArea, StringComparison.Ordinal))
+            this.isInTrial = Core.States.GameCurrentState == GameStateTypes.InGameState && gameUi != 0 &&
+                string.Equals(state.CurrentWorldInstance.AreaDetails.Id, TrialArea, StringComparison.Ordinal);
+            if (!this.isInTrial)
             {
                 this.offer = null;
                 return;
@@ -187,7 +219,6 @@ namespace ChaosTrialHelper
                 return;
             }
 
-            this.nextReadMs = Environment.TickCount64 + ReadIntervalMs;
             if (this.memory?.Pid != Core.Process.Pid)
             {
                 this.memory?.Dispose();
@@ -195,11 +226,68 @@ namespace ChaosTrialHelper
                 this.reader = new ChaosTrialReader(this.memory);
             }
 
+            // The offer closes right after the click on begin, so follow the clicked choice closely.
             this.offer = this.reader!.Read(gameUi);
+            this.nextReadMs = Environment.TickCount64 + (this.offer == null ? ReadIntervalMs : OfferReadIntervalMs);
             if (this.offer != null)
             {
+                this.SetChosen(state.CurrentAreaInstance.AreaHash, this.offer.HeldAfterChoice());
                 this.verdicts = ChaosTrialRating.Evaluate(this.offer, ReadDefences(state.CurrentAreaInstance.Player), this.Settings.Ratings);
                 this.best = ChaosTrialRating.Best(this.verdicts);
+            }
+        }
+
+        /// <summary>Draws the taken modifiers of this trial, or a sample while the settings are open.</summary>
+        private void DrawChosen()
+        {
+            var isCurrent = this.isInTrial && this.chosen.Modifiers.Length > 0 &&
+                this.chosen.Area == Core.States.InGameStateObject.CurrentAreaInstance.AreaHash;
+            var isPreview = !isCurrent && Environment.TickCount64 - this.settingsDrawnMs < 250;
+            if (isPreview || (isCurrent && !Core.States.InGameStateObject.GameUi.IsAnyLargePanelOpen))
+            {
+                ChaosTrialOverlay.DrawChosen(
+                    isPreview ? SampleModifiers : this.chosen.Modifiers,
+                    this.Settings.ShowChosenDescriptions,
+                    this.Settings.ChosenTopPercent,
+                    this.PluginText);
+            }
+        }
+
+        /// <summary>Keeps the taken modifiers on disk, because the game only lists them while an offer is open.</summary>
+        private void SetChosen(string area, TrialModifier[] modifiers)
+        {
+            if (this.chosen.Area == area && this.chosen.Modifiers.SequenceEqual(modifiers))
+            {
+                return;
+            }
+
+            this.chosen = new ChosenModifiers(area, modifiers);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(this.ChosenPath) ?? string.Empty);
+                File.WriteAllText(this.ChosenPath, JsonConvert.SerializeObject(this.chosen));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ChaosTrialHelper] Failed to save the taken modifiers: {ex.Message}");
+            }
+        }
+
+        private void LoadChosen()
+        {
+            if (!File.Exists(this.ChosenPath))
+            {
+                return;
+            }
+
+            try
+            {
+                var saved = JsonConvert.DeserializeObject<ChosenModifiers>(File.ReadAllText(this.ChosenPath));
+                this.chosen = saved is { Area: not null, Modifiers: not null } ? saved : this.chosen;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ChaosTrialHelper] Failed to load the taken modifiers: {ex.Message}");
             }
         }
 

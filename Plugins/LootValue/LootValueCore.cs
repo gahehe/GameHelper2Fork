@@ -624,12 +624,16 @@ namespace LootValue
             var rowHeight = largeSize + 10f;
             var pos = new Vector2(10f, Core.Process.WindowArea.Height * this.Settings.ValuableListTopPercent / 100f);
             var textOffset = new Vector2(rowHeight + 4f, 0f);
+            var listMin = pos;
+            var listWidth = 0f;
 
             void DrawRow(string text, PlateStyle style, Vector2 direction, int heads)
             {
                 DrawDirectionArrow(fg, pos, rowHeight, direction, heads, style);
                 DrawPlate(fg, font, baseSize, style.IsLarge ? largeSize : normalSize, pos + textOffset, rowHeight, text, style);
                 pos.Y += rowHeight + 4f;
+                listWidth = Math.Max(listWidth, textOffset.X + (ImGui.CalcTextSize(text).X * largeSize / baseSize) + 16f);
+                OverlayLayout.Reserve("LootValue.ValuableList", listMin, new Vector2(listMin.X + listWidth, pos.Y));
             }
 
             if (this.cachedValuableDrops.Count == 0)

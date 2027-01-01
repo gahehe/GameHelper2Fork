@@ -20,6 +20,7 @@ namespace ChaosTrialHelper
         private static readonly Vector4 Bad = new(0.92f, 0.38f, 0.35f, 1f);
         private static readonly Vector4 Muted = new(0.70f, 0.70f, 0.70f, 1f);
         private static readonly Vector4 Plain = new(1f, 1f, 1f, 1f);
+        private static Vector2 chosenSize = new(300f, 100f);
 
         /// <summary>Rings each choice in the color of its rating. The safest one gets a second, white ring.</summary>
         public static void DrawMarks(TrialOffer offer, TrialVerdict[] verdicts, int best)
@@ -83,6 +84,42 @@ namespace ChaosTrialHelper
                 }
 
                 ImGui.PopTextWrapPos();
+            }
+
+            ImGui.End();
+        }
+
+        /// <summary>
+        ///     Lists the modifiers taken so far at the left screen edge, clear of the panels other plugins reserved.
+        /// </summary>
+        public static void DrawChosen(TrialModifier[] chosen, bool withDescriptions, float topPercent, PluginLocalization text)
+        {
+            const string id = "ChaosTrialHelper.Chosen";
+            var window = Core.Process.WindowArea;
+            var position = new Vector2(10f, window.Height * topPercent / 100f);
+            position.Y = OverlayLayout.FindFreeTop(id, position, chosenSize, window.Height);
+            ImGui.SetNextWindowPos(position);
+            ImGui.SetNextWindowBgAlpha(0.7f);
+            if (ImGui.Begin(
+                "##ChaosTrialChosen",
+                ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoInputs |
+                ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav |
+                ImGuiWindowFlags.NoBringToFrontOnFocus))
+            {
+                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 16f);
+                Write(Muted, text.T("chosen.title", "Trial modifiers"));
+                foreach (var modifier in chosen)
+                {
+                    Write(Warning, modifier.Name);
+                    if (withDescriptions)
+                    {
+                        Write(Plain, modifier.Description);
+                    }
+                }
+
+                ImGui.PopTextWrapPos();
+                chosenSize = ImGui.GetWindowSize();
+                OverlayLayout.Reserve(id, position, position + chosenSize);
             }
 
             ImGui.End();
