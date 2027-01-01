@@ -47,6 +47,35 @@ namespace GameHelper.RemoteObjects
             = new();
 
         /// <summary>
+        ///     Finds the record of a file the game has loaded, in any area. This reads every file name,
+        ///     so call it on a worker thread and keep the result.
+        /// </summary>
+        /// <param name="name">full path of the file, for example "Data/Balance/Mods.dat".</param>
+        /// <returns>address of the record, or zero when the file is not loaded.</returns>
+        public IntPtr FindFile(string name)
+        {
+            if (this.Address == IntPtr.Zero)
+            {
+                return IntPtr.Zero;
+            }
+
+            var reader = Core.Process.Handle;
+            foreach (var root in this.GetAllPointers())
+            {
+                foreach (var node in reader.ReadStdBucket<FilesPointerStructure>(root.LoadedFiles))
+                {
+                    if (node.FilesPointer != IntPtr.Zero &&
+                        reader.ReadStdWString(reader.ReadMemory<FileInfoValueStruct>(node.FilesPointer).Name) == name)
+                    {
+                        return node.FilesPointer;
+                    }
+                }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        /// <summary>
         ///     Converts the <see cref="LoadedFiles" /> class data to ImGui.
         /// </summary>
         internal override void ToImGui()

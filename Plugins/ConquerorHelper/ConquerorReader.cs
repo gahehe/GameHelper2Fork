@@ -8,6 +8,7 @@ namespace ConquerorHelper
     using System.Collections.Generic;
     using System.Linq;
     using System.Numerics;
+    using GameHelper;
 
     /// <summary>What the last read found.</summary>
     internal enum ReadStatus
@@ -135,7 +136,10 @@ namespace ConquerorHelper
         private const int MapLayers = 0x478;
         private const int MapWindows = 0x520;
         private const int OfferRowSize = 0x5D;
+        private const int OfferSearchIntervalMs = 10_000;
+        private const int FileTable = 0x28;
         private const uint ClientEntityIds = 0x40000000;
+        private const string OfferFile = "Data/Balance/ConquerorsRecruits.dat";
         private const string OfferIcon = "/WorldMapHireButton";
         private const string HiredOutIcon = "/WorldMapHireButtonDone";
         private const string OutlinePath = "Metadata/Effects/PermanentEffect";
@@ -155,7 +159,9 @@ namespace ConquerorHelper
         private readonly Dictionary<uint, (string Path, long Render)> entities = new();
         private readonly Dictionary<long, (long Troop, int Count, int Price, int Id)> offersByPin = new();
         private ConquerorTables? tables;
+        private long offerFile;
         private long firstOffer;
+        private long nextOfferSearch;
         private EnemyArmy? lastMission;
         private string entityArea = string.Empty;
         private long nextEntityRead;
@@ -382,7 +388,7 @@ namespace ConquerorHelper
             var list = this.memory.I64(this.memory.I64(this.memory.I64(gameUi + 0x9F8) + 0x358) + 0x1F0);
             var isEmpty = this.memory.I64(list) == this.memory.I64(list + 0x08);
             var hired = isEmpty ? [] : this.memory.Vector(list, 1, 256);
-            if (list == 0 || hired == null || !this.LoadOffers(worldMap))
+            if (list == 0 || hired == null || !this.LoadOffers())
             {
                 return [];
             }
@@ -412,10 +418,10 @@ namespace ConquerorHelper
             return open.ToArray();
         }
 
-        /// <summary>Loads ConquerorsRecruits.dat once. The world map lists its rows as (offer id, row) pairs.</summary>
-        private bool LoadOffers(long worldMap)
+        /// <summary>Loads ConquerorsRecruits.dat once.</summary>
+        private bool LoadOffers()
         {
-            var first = this.memory.I64(worldMap + 0x708);
+            var first = this.memory.I64(this.memory.I64(this.offerFile + FileTable));
             if (first != 0 && first == this.firstOffer)
             {
                 return true;
@@ -423,31 +429,32 @@ namespace ConquerorHelper
 
             this.firstOffer = 0;
             this.offersByPin.Clear();
-            for (var i = 0; i < 300; i++)
+            if (Environment.TickCount64 < this.nextOfferSearch)
             {
-                var entry = worldMap + 0x700 + (0x10 * i);
-                var address = first + ((long)OfferRowSize * i);
-                var row = this.memory.I64(entry + 0x08) == address ? this.memory.Read(address, OfferRowSize) : null;
-                if (row == null || this.memory.I32(entry) != row[0x4C])
-                {
-                    break;
-                }
+                return false;
+            }
 
+            this.nextOfferSearch = Environment.TickCount64 + OfferSearchIntervalMs;
+            this.offerFile = Core.CurrentAreaLoadedFiles.FindFile(OfferFile).ToInt64();
+            var rows = this.memory.Vector(this.memory.I64(this.offerFile + FileTable), OfferRowSize, 1000);
+            for (var start = 0; rows != null && start < rows.Length; start += OfferRowSize)
+            {
                 // Each offer has one troop: a list of troop references and a list of counts.
-                var troop = BitConverter.ToInt64(row, 0x30);
-                if (BitConverter.ToInt64(row, 0x28) != 1 || !this.EnsureTables(this.memory.I64(troop + 0x08)))
+                var pin = BitConverter.ToInt64(rows, start + 0x18);
+                var troop = BitConverter.ToInt64(rows, start + 0x30);
+                if (pin == 0 || BitConverter.ToInt64(rows, start + 0x28) != 1 || !this.EnsureTables(this.memory.I64(troop + 0x08)))
                 {
                     continue;
                 }
 
-                this.offersByPin[BitConverter.ToInt64(row, 0x18)] = (
+                this.offersByPin[pin] = (
                     this.memory.I64(troop),
-                    this.memory.I32(BitConverter.ToInt64(row, 0x40)),
-                    BitConverter.ToInt32(row, 0x48),
-                    row[0x4C]);
+                    this.memory.I32(BitConverter.ToInt64(rows, start + 0x40)),
+                    BitConverter.ToInt32(rows, start + 0x48),
+                    rows[start + 0x4C]);
             }
 
-            this.firstOffer = this.offersByPin.Count > 0 ? first : 0;
+            this.firstOffer = this.offersByPin.Count > 0 ? this.memory.I64(this.memory.I64(this.offerFile + FileTable)) : 0;
             return this.firstOffer != 0;
         }
 
