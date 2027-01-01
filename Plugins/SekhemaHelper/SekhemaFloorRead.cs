@@ -18,7 +18,7 @@ namespace SekhemaHelper
     /// </summary>
     internal static class SekhemaFloorRead
     {
-        private const int HudPointer = 0xCE0;
+        public const int HudPointer = 0xCE0;
 
         public static SekhemaFloor? TryRead(long panelAddress, Defenses defenses, WeightProfile profile)
         {
@@ -109,13 +109,12 @@ namespace SekhemaHelper
             {
                 foreach (var kv in src)
                 {
-                    var key = (int)kv.Key;
-                    var bit = key switch
+                    var bit = kv.Key switch
                     {
-                        235 => 1,
-                        239 => 2,
-                        241 => 4,
-                        276 => 8,
+                        GameStats.armour => 1,
+                        GameStats.maximum_life => 2,
+                        GameStats.maximum_energy_shield => 4,
+                        GameStats.evasion_rating => 8,
                         _ => 0,
                     };
                     if (skipSeen && bit != 0 && (seen & bit) != 0)
@@ -123,13 +122,13 @@ namespace SekhemaHelper
                         continue;
                     }
 
-                    switch (key)
+                    switch (kv.Key)
                     {
-                        case 235: d.Armour += kv.Value; break;
-                        case 239: d.Life += kv.Value; break;
-                        case 241: d.EnergyShield += kv.Value; break;
-                        case 276: d.Evasion += kv.Value; break;
-                        case 9490: if (kv.Value > 0) d.HasQueenOfTheForest = true; break;
+                        case GameStats.armour: d.Armour += kv.Value; break;
+                        case GameStats.maximum_life: d.Life += kv.Value; break;
+                        case GameStats.maximum_energy_shield: d.EnergyShield += kv.Value; break;
+                        case GameStats.evasion_rating: d.Evasion += kv.Value; break;
+                        case GameStats.movement_speed_is_only_base_positive_1percentage_per_x_evasion_rating: if (kv.Value > 0) d.HasQueenOfTheForest = true; break;
                     }
 
                     seen |= bit;
