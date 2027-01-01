@@ -7,6 +7,7 @@ namespace HealthBars
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Numerics;
     using Coroutine;
     using GameHelper;
@@ -346,9 +347,10 @@ namespace HealthBars
             // Ward behaves like Life (only lost once HP hits 1), so fold it into the health
             // bar: a 50 Life / 50 Ward entity reads as a single 100-health pool.
             var hPercent = CombinedHealthPercent(hComp);
+            var isDangerous = this.HasWarnedMod(entity);
             ptr.AddImage(hb_ptr, start, end - (Vector2.UnitX * healthbarConfig.Scale * (100 - hPercent) / 100f), Vector2.Zero, Vector2.One,
                 (hPercent > this.Settings.CullingStrikeRangePerRarity[rarity] || !healthbarConfig.ShowCullStrike) ?
-                ImGuiHelper.Color(healthbarConfig.HealthbarColor) :
+                ImGuiHelper.Color(isDangerous ? this.Settings.ModHealthbarColor : healthbarConfig.HealthbarColor) :
                 0xFFFFFFFF);
 
             if (isSelf && this.Settings.ShowManaRatherThanESOnSelf)
@@ -382,50 +384,27 @@ namespace HealthBars
                     this.healthToHumanReadable(hComp.Health.Current + hComp.Ward.Current + hComp.EnergyShield.Current));
             }
 
-            if (this.Settings.ShowModWarnings && entity.EntityType == EntityTypes.Monster && entity.EntityState != EntityStates.MonsterFriendly)
+            if (isDangerous)
             {
-                this.DrawModWarnings(ptr, entity, new Vector2(location.X, healthbarConfig.ShowText ? start.Y - this.fontSize.Y : start.Y));
+                var margin = new Vector2(3f);
+                ptr.AddRect(start - margin, end + margin, ImGuiHelper.Color(this.Settings.ModWarningColor), 0f, ImDrawFlags.None, 3f);
             }
         }
 
         /// <summary>
-        ///     Stacks the chosen modifiers of a rare or unique monster above its healthbar.
+        ///     Checks whether this is a hostile rare or unique monster with one of the chosen modifiers.
         /// </summary>
-        private void DrawModWarnings(ImDrawListPtr ptr, Entity entity, Vector2 bottomCenter)
-        {
-            if (!entity.TryGetComponent<ObjectMagicProperties>(out var magic) || magic.Rarity < Rarity.Rare)
-            {
-                return;
-            }
-
-            foreach (var id in magic.ModNames)
-            {
-                if (MonsterMods.FamilyOf(id) is not { } family || !this.Settings.WarnedMods!.Contains(family))
-                {
-                    continue;
-                }
-
-                var mod = MonsterMods.All[family];
-                var text = this.PluginText.T($"mod.{family}.name", mod.Name);
-                if (this.Settings.ShowModHints && mod.Hint.Length > 0)
-                {
-                    text = $"{text}: {this.PluginText.T($"mod.{family}.hint", mod.Hint)}";
-                }
-
-                var size = ImGui.CalcTextSize(text);
-                bottomCenter.Y -= size.Y + 2f;
-                var position = new Vector2(bottomCenter.X - (size.X / 2f), bottomCenter.Y);
-                ptr.AddRectFilled(position - new Vector2(4f, 1f), position + size + new Vector2(4f, 1f), 0xC0000000, 3f);
-                ptr.AddText(position, ImGuiHelper.Color(this.Settings.ModWarningColor), text);
-            }
-        }
+        private bool HasWarnedMod(Entity entity) =>
+            this.Settings.ShowModWarnings && entity.EntityType == EntityTypes.Monster && entity.EntityState != EntityStates.MonsterFriendly &&
+            entity.TryGetComponent<ObjectMagicProperties>(out var magic) && magic.Rarity >= Rarity.Rare &&
+            magic.ModNames.Any(id => MonsterMods.FamilyOf(id) is { } family && this.Settings.WarnedMods!.Contains(family));
 
         private void DrawModWarningSettings()
         {
-            ImGui.Checkbox(this.PluginText.Label("settings.show_mod_warnings", "Show chosen modifiers above rare and unique monsters", "HealthBarsShowModWarnings"), ref this.Settings.ShowModWarnings);
+            ImGui.Checkbox(this.PluginText.Label("settings.show_mod_warnings", "Highlight rare and unique monsters with a chosen modifier", "HealthBarsShowModWarnings"), ref this.Settings.ShowModWarnings);
             ImGuiHelper.ToolTip(this.PluginText.T("settings.show_mod_warnings.tooltip", "Needs the rare or unique healthbar to be enabled."));
-            ImGui.Checkbox(this.PluginText.Label("settings.show_mod_hints", "Add a short effect after the name", "HealthBarsShowModHints"), ref this.Settings.ShowModHints);
-            ImGui.ColorEdit4(this.PluginText.Label("settings.mod_warning_color", "Text color", "HealthBarsModWarningColor"), ref this.Settings.ModWarningColor);
+            ImGui.ColorEdit4(this.PluginText.Label("settings.mod_healthbar_color", "Dangerous healthbar color", "HealthBarsModHealthbarColor"), ref this.Settings.ModHealthbarColor);
+            ImGui.ColorEdit4(this.PluginText.Label("settings.mod_warning_color", "Dangerous frame color", "HealthBarsModWarningColor"), ref this.Settings.ModWarningColor);
             ImGui.InputText(this.PluginText.Label("settings.mod_filter", "Search", "HealthBarsModFilter"), ref this.modFilter, 64);
             if (ImGui.Button(this.PluginText.Label("button.reset_mods", "Reset to defaults", "HealthBarsResetMods")))
             {

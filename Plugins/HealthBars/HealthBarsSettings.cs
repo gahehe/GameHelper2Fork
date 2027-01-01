@@ -49,17 +49,17 @@ namespace HealthBars
         public bool ShowManaRatherThanESOnSelf = false;
 
         /// <summary>
-        ///     Write the chosen modifiers above the healthbar of rare and unique monsters.
+        ///     Highlight rare and unique monsters that have one of the chosen modifiers.
         /// </summary>
         public bool ShowModWarnings = true;
 
         /// <summary>
-        ///     Add a short effect after the modifier name.
+        ///     Healthbar color of a monster with a chosen modifier.
         /// </summary>
-        public bool ShowModHints = true;
+        public Vector4 ModHealthbarColor = new(1f, 0.1f, 0.9f, 1f);
 
         /// <summary>
-        ///     Text color of the modifier warnings.
+        ///     Color of the frame around that healthbar.
         /// </summary>
         public Vector4 ModWarningColor = new(1f, 0.45f, 0.35f, 1f);
 
