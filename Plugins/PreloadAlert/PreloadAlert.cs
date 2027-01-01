@@ -33,7 +33,6 @@ namespace PreloadAlert
         private string tmpAddPreloadKey = string.Empty;
         private string tmpModifyPreloadKey = string.Empty;
 
-        private bool isPreloadAlertHovered;
         private ActiveCoroutine? onPreloadUpdated;
 
         private string preloadListFilter = string.Empty;
@@ -131,8 +130,8 @@ namespace PreloadAlert
             }
 
             var windowName = this.PluginText.Title("window.preload", "Preload Window", "PreloadAlertWindow");
-            ImGui.PushStyleColor(ImGuiCol.WindowBg, this.isPreloadAlertHovered ? Vector4.Zero : this.Settings.BackgroundColor);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, this.isPreloadAlertHovered ? 0.0f : 0.5f);
+            ImGui.PushStyleColor(ImGuiCol.WindowBg, this.Settings.BackgroundColor);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0.5f);
 
             if (this.Settings.Locked)
             {
@@ -141,7 +140,6 @@ namespace PreloadAlert
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
                 ImGui.Begin(windowName, ImGuiHelper.TransparentWindowFlags);
                 ImGui.PopStyleVar();
-                this.isPreloadAlertHovered = ImGui.IsMouseHoveringRect(this.Settings.Pos, this.Settings.Pos + this.Settings.Size);
             }
             else
             {
@@ -172,27 +170,24 @@ namespace PreloadAlert
                 }
             }
 
-            if (!this.isPreloadAlertHovered)
+            if (this.Settings.TimeSinceLastMapSpawn)
             {
-                if (this.Settings.TimeSinceLastMapSpawn)
+                ImGui.Text(this.PluginText.F("window.timer", "Timer: {0:00s}", this.lastMapSpawnTimer.Elapsed.TotalSeconds));
+                ImGui.Separator();
+            }
+            if (areaDetails.IsHideout)
+            {
+                ImGui.Text(this.PluginText.T("window.not_updated_hideout", "Preloads are not updated in hideout."));
+            }
+            else if (areaDetails.IsTown)
+            {
+                ImGui.Text(this.PluginText.T("window.not_updated_town", "Preloads are not updated in town."));
+            }
+            else if (this.Settings.Locked)
+            {
+                for (var i = 0; i < this.preloadFoundList.Count; i++)
                 {
-                    ImGui.Text(this.PluginText.F("window.timer", "Timer: {0:00s}", this.lastMapSpawnTimer.Elapsed.TotalSeconds));
-                    ImGui.Separator();
-                }
-                if (areaDetails.IsHideout)
-                {
-                    ImGui.Text(this.PluginText.T("window.not_updated_hideout", "Preloads are not updated in hideout."));
-                }
-                else if (areaDetails.IsTown)
-                {
-                    ImGui.Text(this.PluginText.T("window.not_updated_town", "Preloads are not updated in town."));
-                }
-                else if (this.Settings.Locked)
-                {
-                    for (var i = 0; i < this.preloadFoundList.Count; i++)
-                    {
-                        ImGui.TextColored(this.preloadFoundList[i].Color, this.preloadFoundList[i].DisplayName);
-                    }
+                    ImGui.TextColored(this.preloadFoundList[i].Color, this.preloadFoundList[i].DisplayName);
                 }
             }
 

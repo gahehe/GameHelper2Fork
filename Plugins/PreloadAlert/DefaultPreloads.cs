@@ -7,8 +7,8 @@ namespace PreloadAlert
     using Newtonsoft.Json;
 
     /// <summary>
-    ///     The list that comes with the plugin. Boss names and paths are from the game's WorldAreas and
-    ///     MonsterVarieties tables (1.0.1).
+    ///     The list that comes with the plugin. Names and paths are from the game's WorldAreas,
+    ///     MonsterVarieties and Chests tables (1.0.1).
     /// </summary>
     internal static class DefaultPreloads
     {

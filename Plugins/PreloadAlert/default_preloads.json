@@ -238,5 +238,125 @@
       "Metadata/Monsters/Conquerors/Karui/TavakaiDreamBossConquerors": "Laukoto, Warlord of Morukoa",
       "Metadata/Monsters/LeagueConquerors/Vampire/VampireQueen/VampireQueenConquerorsBoss": "Sevira, Sovereign of Silas"
     }
+  },
+  {
+    "label": "Rogue exile: {0}",
+    "color": [
+      0.9,
+      0.4,
+      0.9,
+      1.0
+    ],
+    "entries": {
+      "Metadata/Monsters/RogueExiles/Str/ExileWarrior1": "Taua, the Ruthless",
+      "Metadata/Monsters/RogueExiles/Str/ExileWarrior2": "Raok, the Bloodthirsty",
+      "Metadata/Monsters/RogueExiles/Dex/ExileRanger1": "Bronnach, the Manhunter",
+      "Metadata/Monsters/RogueExiles/Dex/ExileRanger2": "Adrienne, the Malignant Rose",
+      "Metadata/Monsters/RogueExiles/Dex/ExileHuntress1": "Nisha, the Fierce",
+      "Metadata/Monsters/RogueExiles/Dex/ExileHuntress2": "Izel, Atziri's Chosen",
+      "Metadata/Monsters/RogueExiles/Int/ExileWitch1": "Vasa, of the Death Akhara",
+      "Metadata/Monsters/RogueExiles/Int/ExileWitch2": "Ciara, the Curse Weaver",
+      "Metadata/Monsters/RogueExiles/Int/ExileSorceress1": "Nyassa, the Flaming Hand",
+      "Metadata/Monsters/RogueExiles/Int/ExileSorceress2": "Hesperia, the Arcane Tempest",
+      "Metadata/Monsters/RogueExiles/StrDex/ExileMercenary1": "Ulfred, the Afflicted",
+      "Metadata/Monsters/RogueExiles/StrDex/ExileMercenary2": "Drusian, the Artillerist",
+      "Metadata/Monsters/RogueExiles/DexInt/ExileMonk1": "Sondar, the Stormbinder",
+      "Metadata/Monsters/RogueExiles/DexInt/ExileMonk2": "Doran, the Deft"
+    }
+  },
+  {
+    "label": "Azmeri: {0}",
+    "color": [
+      0.4,
+      0.85,
+      1.0,
+      1.0
+    ],
+    "entries": {
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheOwlPrimal": "Spirit Of The Owl",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheSerpentPrimal": "Spirit Of The Serpent",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritofthePrimatePrimal": "Spirit Of The Primate",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheBearWild": "Spirit Of The Bear",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheBoarWild": "Spirit Of The Boar",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheOxWild": "Spirit Of The Ox",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheWolfVivid": "Spirit Of The Wolf",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheStagVivid": "Spirit Of The Stag",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheStagVividIntro": "Spirit Of The Stag",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheCatVivid": "Spirit Of The Cat",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheRabbitSacred_": "Spirit Of The Rabbit",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheFoxSacred": "Spirit Of The Fox",
+      "Metadata/Monsters/TormentedSpirits/Vampire/TormentedSpiritoftheVampire": "Spirit Of The Abyss",
+      "Metadata/Monsters/TormentedSpirits/TormentedSpiritoftheAbyss": "Spirit Of The Abyss"
+    }
+  },
+  {
+    "label": "{0}",
+    "color": [
+      1.0,
+      0.9,
+      0.4,
+      1.0
+    ],
+    "entries": {
+      "Metadata/Chests/StrongBoxes/MartialStrongbox": "Blacksmith's Strongbox",
+      "Metadata/Chests/StrongBoxes/MartialStrongboxLow": "Blacksmith's Strongbox",
+      "Metadata/Chests/StrongBoxes/MartialStrongboxHigh": "Blacksmith's Strongbox",
+      "Metadata/Chests/StrongBoxes/MartialStrongboxExpedition": "Blacksmith's Strongbox",
+      "Metadata/Chests/StrongBoxes/CasterStrongbox": "Arcane Strongbox",
+      "Metadata/Chests/StrongBoxes/CasterStrongboxLow": "Arcane Strongbox",
+      "Metadata/Chests/StrongBoxes/CasterStrongboxHigh": "Arcane Strongbox",
+      "Metadata/Chests/StrongBoxes/CasterStrongboxExpedition": "Arcane Strongbox",
+      "Metadata/Chests/StrongBoxes/ArmourerStrongbox": "Armourer's Strongbox",
+      "Metadata/Chests/StrongBoxes/ArmourerStrongboxLow": "Armourer's Strongbox",
+      "Metadata/Chests/StrongBoxes/ArmourerStrongboxHigh": "Armourer's Strongbox",
+      "Metadata/Chests/StrongBoxes/ArmourerStrongboxExpedition": "Armourer's Strongbox",
+      "Metadata/Chests/StrongBoxes/JewellerStrongbox": "Jeweller's Strongbox",
+      "Metadata/Chests/StrongBoxes/JewellerStrongboxLow": "Jeweller's Strongbox",
+      "Metadata/Chests/StrongBoxes/JewellerStrongboxHigh": "Jeweller's Strongbox",
+      "Metadata/Chests/StrongBoxes/JewellerStrongboxExpedition": "Jeweller's Strongbox",
+      "Metadata/Chests/StrongBoxes/ResearchStrongbox": "Researcher's Strongbox",
+      "Metadata/Chests/StrongBoxes/ResearchStrongboxLow": "Researcher's Strongbox",
+      "Metadata/Chests/StrongBoxes/ResearchStrongboxHigh": "Researcher's Strongbox",
+      "Metadata/Chests/StrongBoxes/ResearchStrongboxExpedition": "Researcher's Strongbox",
+      "Metadata/Chests/StrongBoxes/MapStrongbox": "Cartographer's Strongbox",
+      "Metadata/Chests/StrongBoxes/MapStrongboxExpedition": "Cartographer's Strongbox",
+      "Metadata/Chests/StrongBoxes/LargeStrongbox": "Large Strongbox",
+      "Metadata/Chests/StrongBoxes/LargeStrongboxLow": "Large Strongbox",
+      "Metadata/Chests/StrongBoxes/LargeStrongboxHigh": "Large Strongbox",
+      "Metadata/Chests/StrongBoxes/LargeStrongboxExpedition": "Large Strongbox",
+      "Metadata/Chests/StrongBoxes/BasicStrongbox": "Strongbox",
+      "Metadata/Chests/StrongBoxes/BasicStrongboxLow": "Strongbox",
+      "Metadata/Chests/StrongBoxes/BasicStrongboxHigh": "Strongbox",
+      "Metadata/Chests/StrongBoxes/BasicStrongboxExpedition": "Strongbox",
+      "Metadata/Chests/StrongBoxes/BasicStrongboxStaticSpawns": "Strongbox",
+      "Metadata/Chests/StrongBoxes/OrnateStrongbox": "Ornate Strongbox",
+      "Metadata/Chests/StrongBoxes/OrnateStrongboxLow": "Ornate Strongbox",
+      "Metadata/Chests/StrongBoxes/OrnateStrongboxHigh": "Ornate Strongbox",
+      "Metadata/Chests/StrongBoxes/OrnateStrongboxExpedition": "Ornate Strongbox",
+      "Metadata/Chests/StrongBoxes/GemStrongbox": "Solidified Corruption",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P1_4LandmarkStrongbox1": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P1_4LandmarkStrongbox2": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/4_5_1LandmarkStrongbox": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/4_5_2LandmarkStrongbox": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P2_6LandmarkStrongbox1": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P2_6LandmarkStrongbox2": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P2_6LandmarkStrongbox3": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P2_6LandmarkStrongbox4": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/P2_6LandmarkStrongbox5": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox1": "Strongbox",
+      "Metadata/Chests/StrongBoxes/LandmarkStrongbox/6_6_2LandmarkStrongbox2": "Strongbox"
+    }
+  },
+  {
+    "label": "{0}",
+    "color": [
+      0.5,
+      0.9,
+      0.5,
+      1.0
+    ],
+    "entries": {
+      "Metadata/Chests/Conquerors/SuppliesChestCampaign": "Supplies chest"
+    }
   }
 ]
