@@ -6,6 +6,20 @@ Release names have two parts: `1.0-v1.0.12` is release `v1.0.12` for Path of Exi
 
 ## Path of Exile 2 1.0
 
+### [1.0-v1.0.13] - 2027-01-01
+
+**Added**
+
+- **ConquerorHelper:** open recruit offers on the campaign world map are labelled with the troop, the units left, the total cost and how many you own. You can turn the labels off in the plugin's settings.
+
+**Changed**
+
+- **ConquerorHelper:** everything the plugin draws is hidden while the game is out of focus. It stays visible while you use the GameHelper window.
+
+**Fixed**
+
+- **ConquerorHelper:** mission windows are found even after the game reorders the windows on the world map.
+
 ### [1.0-v1.0.12] - 2026-12-28
 
 **Fixed**
@@ -163,6 +177,7 @@ The first release of this fork, based on GameHelper2 2.8.0.
 
 Versions up to 2.8.0 are in the [GameHelper2 changelog](https://github.com/Gordin/GameHelper2/blob/v2.8.0/CHANGELOG.md).
 
+[1.0-v1.0.13]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.13
 [1.0-v1.0.12]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.12
 [1.0-v1.0.11]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.11
 [1.0-v1.0.10]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.10

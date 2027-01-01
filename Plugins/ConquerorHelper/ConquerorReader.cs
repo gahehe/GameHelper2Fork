@@ -35,6 +35,9 @@ namespace ConquerorHelper
     /// <summary>A troop tile on the army panel.</summary>
     internal readonly record struct TroopTile(long Element, Troop? Troop);
 
+    /// <summary>A recruit offer that can still be hired, with the units left and the price of one unit.</summary>
+    internal readonly record struct OpenOffer(long Marker, Troop Troop, int Count, int Price);
+
     /// <summary>Everything read from the game in one pass. Never changes after it is built.</summary>
     internal sealed record ConquerorSnapshot
     {
@@ -51,6 +54,9 @@ namespace ConquerorHelper
 
         /// <summary>Gets the enemy of the mission window on screen.</summary>
         public EnemyArmy? Mission { get; init; }
+
+        /// <summary>Gets the open recruit offers on the world map. Empty while a window covers the map.</summary>
+        public OpenOffer[] Offers { get; init; } = [];
 
         /// <summary>Gets the army panel element, or zero when it is closed.</summary>
         public long ArmyPanel { get; init; }
@@ -123,7 +129,15 @@ namespace ConquerorHelper
         // Pointers in GameUi. The child indexes of these panels change between sessions.
         private const int BattlefieldPanel = 0xA00;
         private const int ArmyPanel = 0xA10;
+        private const int WorldMap = 0x7C8;
+
+        // Pointers in the world map, whose children are reordered each time one of them is shown.
+        private const int MapLayers = 0x478;
+        private const int MapWindows = 0x520;
+        private const int OfferRowSize = 0x5D;
         private const uint ClientEntityIds = 0x40000000;
+        private const string OfferIcon = "/WorldMapHireButton";
+        private const string HiredOutIcon = "/WorldMapHireButtonDone";
         private const string OutlinePath = "Metadata/Effects/PermanentEffect";
         private const string TroopPathPart = "/Conquerors";
         private const string CatapultPath = "Metadata/Terrain/Leagues/Conquerors/Battle/Catapult";
@@ -131,9 +145,17 @@ namespace ConquerorHelper
         // Three owners of the same army object, as (GameUi offset, offset in that object).
         private static readonly (int Owner, int Army)[] ArmyPaths = [(0x9F8, 0x360), (ArmyPanel, 0x398), (0x488, 0x7B8)];
 
+        // Where a mission can be open on the world map: its windows, the Atlas window and the two hover tooltips.
+        private static readonly int[] MissionWindows = [MapWindows, 0x490, 0x3B8, 0x3F0];
+
+        // The mission, hire and faction windows, all children of MapWindows.
+        private static readonly int[] CoveringWindows = [0x530, 0x538, 0x548];
+
         private readonly ConquerorMemory memory;
         private readonly Dictionary<uint, (string Path, long Render)> entities = new();
+        private readonly Dictionary<long, (long Troop, int Count, int Price, int Id)> offersByPin = new();
         private ConquerorTables? tables;
+        private long firstOffer;
         private EnemyArmy? lastMission;
         private string entityArea = string.Empty;
         private long nextEntityRead;
@@ -163,15 +185,22 @@ namespace ConquerorHelper
                 return snapshot;
             }
 
-            // GameUi/23 is the world map: child 18 holds the mission window, child 20 the hover tooltip.
-            var worldMap = this.memory.Child(gameUi, 23);
-            var missionWindow = this.memory.Child(worldMap, 18);
+            var worldMap = this.memory.I64(gameUi + WorldMap);
+            var missionWindow = this.memory.I64(worldMap + MapWindows);
             if (this.memory.IsShown(worldMap))
             {
-                var mission = this.FindEnemy(missionWindow, true, 0) ??
-                              this.FindEnemy(this.memory.Child(worldMap, 20), true, 0);
+                var mission = MissionWindows.Select(w => this.FindEnemy(this.memory.I64(worldMap + w), true, 0))
+                    .FirstOrDefault(m => m != null);
                 this.lastMission = mission ?? this.lastMission;
                 snapshot = snapshot with { Mission = mission };
+
+                var isCovered = this.memory.IsShown(this.memory.I64(gameUi + ArmyPanel)) ||
+                                (this.memory.IsShown(missionWindow) &&
+                                 CoveringWindows.Any(w => this.memory.IsShown(this.memory.I64(worldMap + w))));
+                if (!isCovered)
+                {
+                    snapshot = snapshot with { Offers = this.ReadOffers(gameUi, worldMap) };
+                }
             }
 
             if (snapshot.Status != ReadStatus.Ok)
@@ -344,6 +373,82 @@ namespace ConquerorHelper
             }
 
             return true;
+        }
+
+        /// <summary>Reads the markers of the act on screen whose offer is not hired out.</summary>
+        private OpenOffer[] ReadOffers(long gameUi, long worldMap)
+        {
+            // Units already hired, one byte per offer. The list ends at the last offer the player used.
+            var list = this.memory.I64(this.memory.I64(this.memory.I64(gameUi + 0x9F8) + 0x358) + 0x1F0);
+            var isEmpty = this.memory.I64(list) == this.memory.I64(list + 0x08);
+            var hired = isEmpty ? [] : this.memory.Vector(list, 1, 256);
+            if (list == 0 || hired == null || !this.LoadOffers(worldMap))
+            {
+                return [];
+            }
+
+            // Each act has its own layer with the markers in child 2. Only the act on screen is shown.
+            var open = new List<OpenOffer>();
+            var layers = this.memory.Children(this.memory.I64(worldMap + MapLayers)).Where(this.memory.IsShown);
+            foreach (var marker in layers.SelectMany(layer => this.memory.Children(this.memory.Child(layer, 2))))
+            {
+                if (!this.offersByPin.TryGetValue(this.memory.I64(marker + 0x2D8), out var offer) || !this.memory.IsShown(marker))
+                {
+                    continue;
+                }
+
+                // The marker element is wider than its icon, which is the first child.
+                var pin = this.memory.Child(marker, 0);
+                var icon = this.memory.WString(this.memory.I64(this.memory.Child(pin, 0) + 0x240) + 0x08);
+                var left = offer.Count - (offer.Id < hired.Length ? hired[offer.Id] : 0);
+                if (left > 0 && icon.Contains(OfferIcon, StringComparison.Ordinal) &&
+                    !icon.Contains(HiredOutIcon, StringComparison.Ordinal) &&
+                    this.tables!.ByRow.TryGetValue(offer.Troop, out var troop))
+                {
+                    open.Add(new OpenOffer(pin, troop, left, offer.Price));
+                }
+            }
+
+            return open.ToArray();
+        }
+
+        /// <summary>Loads ConquerorsRecruits.dat once. The world map lists its rows as (offer id, row) pairs.</summary>
+        private bool LoadOffers(long worldMap)
+        {
+            var first = this.memory.I64(worldMap + 0x708);
+            if (first != 0 && first == this.firstOffer)
+            {
+                return true;
+            }
+
+            this.firstOffer = 0;
+            this.offersByPin.Clear();
+            for (var i = 0; i < 300; i++)
+            {
+                var entry = worldMap + 0x700 + (0x10 * i);
+                var address = first + ((long)OfferRowSize * i);
+                var row = this.memory.I64(entry + 0x08) == address ? this.memory.Read(address, OfferRowSize) : null;
+                if (row == null || this.memory.I32(entry) != row[0x4C])
+                {
+                    break;
+                }
+
+                // Each offer has one troop: a list of troop references and a list of counts.
+                var troop = BitConverter.ToInt64(row, 0x30);
+                if (BitConverter.ToInt64(row, 0x28) != 1 || !this.EnsureTables(this.memory.I64(troop + 0x08)))
+                {
+                    continue;
+                }
+
+                this.offersByPin[BitConverter.ToInt64(row, 0x18)] = (
+                    this.memory.I64(troop),
+                    this.memory.I32(BitConverter.ToInt64(row, 0x40)),
+                    BitConverter.ToInt32(row, 0x48),
+                    row[0x4C]);
+            }
+
+            this.firstOffer = this.offersByPin.Count > 0 ? first : 0;
+            return this.firstOffer != 0;
         }
 
         /// <summary>Searches an element tree for the enemy grid of a mission.</summary>

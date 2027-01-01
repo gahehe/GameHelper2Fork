@@ -7,6 +7,7 @@ namespace ConquerorHelper
     using System;
     using System.IO;
     using System.Linq;
+    using System.Runtime.InteropServices;
     using System.Threading;
     using System.Threading.Tasks;
     using GameHelper;
@@ -87,6 +88,7 @@ namespace ConquerorHelper
             changed |= ImGui.Checkbox(this.PluginText.Label("settings.advice", "Show army advice on missions", "chAdvice"), ref this.Settings.ShowAdvice);
             changed |= ImGui.Checkbox(this.PluginText.Label("settings.swaps", "Mark swaps on the army panel", "chSwaps"), ref this.Settings.ShowSwaps);
             changed |= ImGui.Checkbox(this.PluginText.Label("settings.outlines", "Label the battlefield outlines", "chOutlines"), ref this.Settings.ShowOutlineLabels);
+            changed |= ImGui.Checkbox(this.PluginText.Label("settings.offers", "Label open recruit offers on the world map", "chOffers"), ref this.Settings.ShowOffers);
             changed |= ImGui.Checkbox(this.PluginText.Label("settings.log", "Log battles", "chLog"), ref this.Settings.LogBattles);
             if (changed)
             {
@@ -123,6 +125,16 @@ namespace ConquerorHelper
         {
             this.UpdateSnapshot();
             this.lastMission = this.snapshot.Mission ?? this.lastMission;
+            if (!IsGameOrOverlayForeground())
+            {
+                return;
+            }
+
+            if (this.Settings.ShowOffers)
+            {
+                ConquerorOverlay.DrawOffers(this.snapshot, this.PluginText);
+            }
+
             if (this.snapshot.Status != ReadStatus.Ok)
             {
                 if (this.Settings.ShowAdvice && this.snapshot.Mission != null)
@@ -166,6 +178,23 @@ namespace ConquerorHelper
                 ConquerorOverlay.DrawSwaps(this.snapshot, advice, this.lastMission.CatapultSlot, this.PluginText);
             }
         }
+
+        private static bool IsGameOrOverlayForeground()
+        {
+            if (Core.Process.Foreground)
+            {
+                return true;
+            }
+
+            _ = GetWindowThreadProcessId(GetForegroundWindow(), out var processId);
+            return processId == Environment.ProcessId;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
 
         private static void DrawStacks(string title, TroopStack[] stacks)
         {

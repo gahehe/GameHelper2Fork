@@ -78,7 +78,7 @@ The settings window has two core pages, **General** and **Plugins**, and one pag
 
 | Plugin | What it does |
 | --- | --- |
-| **ConquerorHelper** | Suggests which troops to bring to a Conqueror mission and where to place them, in the campaign and on the Atlas. Win and loss numbers are rough estimates. If it says your army is not loaded, open your Bastion once. |
+| **ConquerorHelper** | Suggests which troops to bring to a Conqueror mission and where to place them, in the campaign and on the Atlas. Win and loss numbers are rough estimates. Also labels open recruit offers on the campaign map with their cost. If it says your army is not loaded, open your Bastion once. |
 | **SekhemaHelper** | Scores the rooms of the Trial of the Sekhemas and marks the best path. Also marks portals, levers, crystals and chests. Comes with a Default and a No-Hit profile. Room scores and the best path are not available with a controller. |
 | **RitualWispAlert** | Draws the range of Ritual wisps and changes the circle's color when you are inside it. |
 

@@ -18,6 +18,9 @@ namespace ConquerorHelper
         /// <summary>Write the suggested troop on each battlefield outline.</summary>
         public bool ShowOutlineLabels = true;
 
+        /// <summary>Label the recruit offers on the world map that can still be hired.</summary>
+        public bool ShowOffers = true;
+
         /// <summary>Record each battle's estimate and real losses.</summary>
         public bool LogBattles = true;
     }

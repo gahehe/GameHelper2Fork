@@ -14,7 +14,7 @@ namespace ConquerorHelper
     using GameHelper.Utils;
     using ImGuiNET;
 
-    /// <summary>Draws the advice panel, the swap marks and the outline labels.</summary>
+    /// <summary>Draws the advice panel, the swap marks, the outline labels and the recruit offers.</summary>
     internal static class ConquerorOverlay
     {
         private static readonly Vector4 Good = new(0.45f, 0.85f, 0.45f, 1f);
@@ -156,6 +156,52 @@ namespace ConquerorHelper
                 var troop = wanted[i].Troop!;
                 var color = snapshot.Placed[i] == null ? Plain : snapshot.Placed[i]!.MonsterPath == troop.MonsterPath ? Good : Bad;
                 Label(draw, screen, $"{troop.Name} {wanted[i].Count}", color, true);
+            }
+        }
+
+        /// <summary>Writes troop, units left, total cost and units owned beside each open recruit offer.</summary>
+        public static void DrawOffers(ConquerorSnapshot snapshot, PluginLocalization text)
+        {
+            if (snapshot.Offers.Length == 0)
+            {
+                return;
+            }
+
+            var markers = new List<(OpenOffer Offer, Vector2 Min, Vector2 Max)>();
+            foreach (var offer in snapshot.Offers)
+            {
+                if (TryGetRect(offer.Marker, out var min, out var max))
+                {
+                    markers.Add((offer, min, max));
+                }
+            }
+
+            const float gap = 8f;
+            var draw = ImGui.GetForegroundDrawList();
+            var taken = markers.Select(m => (m.Min, m.Max)).ToList();
+            var totals = snapshot.Totals();
+            foreach (var (offer, min, max) in markers)
+            {
+                var cost = offer.Count * offer.Price;
+                var label = $"{offer.Troop.Name} x{offer.Count}\n" + (snapshot.Status == ReadStatus.Ok
+                    ? text.F("offer.owned", "{0:N0} gold, {1} owned", cost, totals.GetValueOrDefault(offer.Troop))
+                    : text.F("offer.cost", "{0:N0} gold", cost));
+
+                // Markers can stand close together, so take the first side that is free.
+                var size = ImGui.CalcTextSize(label);
+                var middle = (min + max - size) / 2f;
+                var sides = new[]
+                {
+                    new Vector2(max.X + gap, middle.Y),
+                    new Vector2(min.X - gap - size.X, middle.Y),
+                    new Vector2(middle.X, max.Y + gap),
+                    new Vector2(middle.X, min.Y - gap - size.Y),
+                };
+                var free = Array.FindIndex(sides, p => taken.All(t =>
+                    p.X >= t.Max.X || p.Y >= t.Max.Y || p.X + size.X <= t.Min.X || p.Y + size.Y <= t.Min.Y));
+                var position = sides[Math.Max(free, 0)];
+                taken.Add((position, position + size));
+                Label(draw, position, label, Plain, false);
             }
         }
 
