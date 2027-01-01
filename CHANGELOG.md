@@ -6,6 +6,13 @@ Release names have two parts: `1.0-v1.0.12` is release `v1.0.12` for Path of Exi
 
 ## Path of Exile 2 1.0
 
+### [1.0-v1.0.16] - 2027-01-01
+
+**Fixed**
+
+- The overlay no longer freezes on maps with very many objects, such as some Act 6 areas. **Radar** and **LootValue** search for far away objects with much less CPU, and share one search.
+- Two lists in the core settings grew with every start and slowed the overlay down. Repeated entries are removed at the next start, your own entries are kept.
+
 ### [1.0-v1.0.15] - 2027-01-01
 
 **Added**
@@ -224,6 +231,7 @@ The first release of this fork, based on GameHelper2 2.8.0.
 
 Versions up to 2.8.0 are in the [GameHelper2 changelog](https://github.com/Gordin/GameHelper2/blob/v2.8.0/CHANGELOG.md).
 
+[1.0-v1.0.16]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.16
 [1.0-v1.0.13]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.13
 [1.0-v1.0.12]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.12
 [1.0-v1.0.11]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.11
