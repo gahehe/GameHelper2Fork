@@ -6,6 +6,8 @@ namespace GameHelper.Settings
 {
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
+    using System.Runtime.Serialization;
     using ClickableTransparentOverlay;
     using ClickableTransparentOverlay.Win32;
     using GameHelper.Localization;
@@ -313,5 +315,15 @@ namespace GameHelper.Settings
         ///     How many consecutive invalid frames before an entity is removed.
         /// </summary>
         public int StaleEntityFrameThreshold = 120;
+
+        /// <summary>
+        ///     Json.NET adds the saved entries to the default ones, so drop the repeated entries.
+        /// </summary>
+        [OnDeserialized]
+        private void RemoveDuplicatePaths(StreamingContext context)
+        {
+            this.SpecialMiscObjPaths = this.SpecialMiscObjPaths.Distinct().ToList();
+            this.MonstersPathsToIgnore = this.MonstersPathsToIgnore.Distinct().ToList();
+        }
     }
 }

@@ -37,6 +37,9 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private const long MaxTerrainGridCells = 100_000_000;
         private const int TerrainTileStructureSize = 0x38;
 
+        // Just under the shortest caller interval (1 second), so a repeat caller gets fresh data.
+        private const int SleepingSnapshotMs = 900;
+
         private static readonly EntityBackedBuffDefinition[] EntityBackedPlayerBuffs =
         {
             new(
@@ -52,6 +55,8 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         private Rarity entityRarityFilter;
         private byte filterBy;
         private int lastSleepingScanCount;
+        private readonly object sleepingSnapshotLock = new();
+        private SleepingSnapshot sleepingSnapshot = new(IntPtr.Zero, string.Empty, 0, 0, new());
 
         private StdVector environmentPtr;
         private readonly List<int> environments;
@@ -762,41 +767,116 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
         ///     and invokes <paramref name="onMatch"/> for each entity whose path satisfies
         ///     <paramref name="pathFilter"/>. Sleeping entities exist at a larger radius than awake
         ///     ones, so this can surface objects beyond the network bubble.
-        ///     NOTE: the callback runs in parallel (see <see cref="SafeMemoryHandle.ReadStdMap"/>),
-        ///     so <paramref name="onMatch"/> and anything it writes to must be thread-safe.
+        ///     Only matching entities are fully loaded, and callers within
+        ///     <see cref="SleepingSnapshotMs"/> of each other share one walk of the map.
         /// </summary>
         /// <param name="pathFilter">Predicate on the entity path deciding which entities to keep.</param>
-        /// <param name="onMatch">Invoked (possibly concurrently) for each matching entity.</param>
+        /// <param name="onMatch">Invoked on the calling thread for each matching entity.</param>
         /// <returns>Total number of sleeping entities scanned.</returns>
         public int ScanSleepingEntities(Func<string, bool> pathFilter, Action<EntityNodeKey, Entity> onMatch)
         {
-            if (this.Address == IntPtr.Zero)
+            var address = this.Address;
+            if (address == IntPtr.Zero)
             {
                 return 0;
             }
 
+            SleepingSnapshot snapshot;
+            lock (this.sleepingSnapshotLock)
+            {
+                snapshot = this.sleepingSnapshot;
+                if (snapshot.Address != address ||
+                    snapshot.AreaHash != this.AreaHash ||
+                    Environment.TickCount64 - snapshot.TakenAt >= SleepingSnapshotMs)
+                {
+                    snapshot = ReadSleepingSnapshot(address, this.AreaHash);
+                    this.sleepingSnapshot = snapshot;
+                }
+            }
+
+            foreach (var (path, entities) in snapshot.EntitiesByPath)
+            {
+                if (!pathFilter(path))
+                {
+                    continue;
+                }
+
+                foreach (var (key, entityPtr) in entities)
+                {
+                    // The game can free or reuse the entity after the snapshot was taken.
+                    var entity = new Entity(entityPtr);
+                    if (entity.Path == path)
+                    {
+                        onMatch(key, entity);
+                    }
+                }
+            }
+
+            return snapshot.Total;
+        }
+
+        /// <summary>
+        ///     Groups the sleeping entities by path. Runs on one thread so background scans do not
+        ///     take the thread pool away from the per-frame updates.
+        /// </summary>
+        private static SleepingSnapshot ReadSleepingSnapshot(IntPtr address, string areaHash)
+        {
+            var takenAt = Environment.TickCount64;
             var reader = Core.Process.Handle;
-            var data = reader.ReadMemory<AreaInstanceOffsets>(this.Address);
-            return reader.ReadStdMap<EntityNodeKey, EntityNodeValue>(
+            var data = reader.ReadMemory<AreaInstanceOffsets>(address);
+
+            // Entities of the same kind point to the same details, so each path is read once.
+            var entitiesByDetails = new Dictionary<IntPtr, List<(EntityNodeKey Key, IntPtr EntityPtr)>>();
+            var total = reader.ReadStdMap<EntityNodeKey, EntityNodeValue>(
                 data.Entities.SleepingEntities,
                 500000,
                 true,
                 (key, value) =>
                 {
                     // Drop torn-read entries whose pointer can't back a real entity.
-                    if (!SafeMemoryHandle.IsValidAddress(value.EntityPtr))
+                    if (!SafeMemoryHandle.IsValidAddress(value.EntityPtr) ||
+                        !reader.TryReadMemory<ItemStruct>(value.EntityPtr, out var item))
                     {
                         return false;
                     }
 
-                    var entity = new Entity(value.EntityPtr);
-                    if (!string.IsNullOrEmpty(entity.Path) && pathFilter(entity.Path))
+                    if (!entitiesByDetails.TryGetValue(item.EntityDetailsPtr, out var entities))
                     {
-                        onMatch(key, entity);
+                        entities = new();
+                        entitiesByDetails[item.EntityDetailsPtr] = entities;
                     }
 
+                    entities.Add((key, value.EntityPtr));
                     return true;
-                });
+                },
+                maxDegreeOfParallelism: 1);
+
+            var entitiesByPath = new Dictionary<string, List<(EntityNodeKey Key, IntPtr EntityPtr)>>();
+            foreach (var (detailsPtr, entities) in entitiesByDetails)
+            {
+                if (!SafeMemoryHandle.IsValidAddress(detailsPtr) ||
+                    !reader.TryReadMemory<EntityDetails>(detailsPtr, out var details))
+                {
+                    continue;
+                }
+
+                var path = reader.ReadStdWString(details.name);
+                if (string.IsNullOrEmpty(path))
+                {
+                    continue;
+                }
+
+                if (entitiesByPath.TryGetValue(path, out var samePath))
+                {
+                    samePath.AddRange(entities);
+                }
+                else
+                {
+                    entitiesByPath[path] = entities;
+                }
+            }
+
+            return new(address, areaHash, takenAt, total, entitiesByPath);
         }
 
         private void ScanSleepingEntitiesForAbyss()
@@ -1210,5 +1290,12 @@ namespace GameHelper.RemoteObjects.States.InGameStateObjects
             string EntityPathFragment,
             string BuffNameFragment,
             Func<uint, int> StageToStacks);
+
+        private sealed record SleepingSnapshot(
+            IntPtr Address,
+            string AreaHash,
+            long TakenAt,
+            int Total,
+            Dictionary<string, List<(EntityNodeKey Key, IntPtr EntityPtr)>> EntitiesByPath);
     }
 }
