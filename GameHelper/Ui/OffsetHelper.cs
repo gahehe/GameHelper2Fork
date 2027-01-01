@@ -11,6 +11,7 @@ namespace GameHelper.Ui
     using System.Threading.Tasks;
     using Coroutine;
     using CoroutineEvents;
+    using GameHelper.Plugin;
     using GameHelper.Cache;
     using GameHelper.RemoteEnums;
     using GameHelper.RemoteObjects.Components;
@@ -46,6 +47,7 @@ namespace GameHelper.Ui
         private static int expectedMaxHealth;
         private static int expectedMaxMana;
         private static int expectedMaxEnergyShield;
+        private static int expectedXp;
 
         // Static-address re-scan ("Self-test") state, mutated from a background Task.
         private static volatile bool selfTestRunning;
@@ -144,6 +146,7 @@ namespace GameHelper.Ui
                     DrawRecoveryHints();
                     ImGui.Separator();
 
+                    DrawCrossChecks();
                     DrawEntityInspector();
                     DrawStaticAddresses();
                     DrawInteractChecklist();
@@ -152,6 +155,7 @@ namespace GameHelper.Ui
                     if (lastSweep is { InGame: true })
                     {
                         DrawBucket("Degraded", Red, Eng.ProbeVerdict.Degraded, showDetail: true, defaultOpen: true);
+                        DrawBucket("Partly checked (pointers are fine, some values are not verified)", Blue, Eng.ProbeVerdict.PartlyChecked, showDetail: true, defaultOpen: false);
                         DrawBucket("Unverifiable (no anchor field — needs manual / Ghidra)", Yellow, Eng.ProbeVerdict.Unverifiable, showDetail: true, defaultOpen: false);
                         DrawBucket("Not covered this run (no live root — get in-world / near the entity)", Grey, Eng.ProbeVerdict.NoRoot, showDetail: false, defaultOpen: false);
                         DrawBucket("Verified intact", Green, Eng.ProbeVerdict.Intact, showDetail: false, defaultOpen: false);
@@ -245,6 +249,8 @@ namespace GameHelper.Ui
             ImGui.SetNextItemWidth(140f);
             ImGui.InputInt("Maximum energy shield##odMaxEnergyShield", ref expectedMaxEnergyShield, 1, 100);
             expectedMaxEnergyShield = Math.Max(0, expectedMaxEnergyShield);
+            ImGui.SetNextItemWidth(140f);
+            ImGui.InputInt("Current XP, from the game's XP bar##odCurrentXp", ref expectedXp, 0, 0);
         }
 
         private static void DrawSummary()
@@ -265,6 +271,10 @@ namespace GameHelper.Ui
             ImGui.SameLine();
             ImGui.TextDisabled("·");
             ImGui.SameLine();
+            ImGui.TextColored(Blue, $"{lastSweep.PartlyChecked} partly checked");
+            ImGui.SameLine();
+            ImGui.TextDisabled("·");
+            ImGui.SameLine();
             ImGui.TextColored(lastSweep.Degraded > 0 ? Red : Grey, $"{lastSweep.Degraded} degraded");
             ImGui.SameLine();
             ImGui.TextDisabled("·");
@@ -276,6 +286,58 @@ namespace GameHelper.Ui
             ImGui.TextColored(Grey, $"{lastSweep.NoRoot} no-root");
             ImGui.SameLine();
             ImGui.TextDisabled($"  ({lastSweep.WhenLocal:HH:mm:ss})");
+        }
+
+        /// <summary>Shows the comparisons, broken ones first.</summary>
+        private static void DrawCrossChecks()
+        {
+            if (lastSweep is not { InGame: true })
+            {
+                return;
+            }
+
+            var checks = lastSweep.CrossChecks;
+            var broken = checks.Count(c => c.Check.Status == OffsetCheckStatus.Broken);
+            var open = checks.Count(c => c.Check.Status == OffsetCheckStatus.NotChecked);
+            ImGui.PushStyleColor(ImGuiCol.Text, broken > 0 ? Red : Green);
+            var isOpen = ImGui.CollapsingHeader(
+                $"Cross-checks: {broken} broken, {open} not checked, {checks.Count - broken - open} ok###odcrosschecks", ImGuiTreeNodeFlags.DefaultOpen);
+            ImGui.PopStyleColor();
+            if (!isOpen || !ImGui.BeginTable("odcrosschecktable", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit))
+            {
+                return;
+            }
+
+            ImGui.TableSetupColumn("Part");
+            ImGui.TableSetupColumn("Check");
+            ImGui.TableSetupColumn("Result", ImGuiTableColumnFlags.WidthStretch);
+            foreach (var (group, check) in checks.OrderBy(c => c.Check.Status switch
+            {
+                OffsetCheckStatus.Broken => 0,
+                OffsetCheckStatus.NotChecked => 1,
+                _ => 2,
+            }))
+            {
+                var color = check.Status switch
+                {
+                    OffsetCheckStatus.Broken => Red,
+                    OffsetCheckStatus.NotChecked => Grey,
+                    _ => Green,
+                };
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.TextUnformatted(group);
+                ImGui.TableNextColumn();
+                ImGui.PushStyleColor(ImGuiCol.Text, color);
+                ImGui.TextUnformatted(check.Name);
+                ImGui.TableNextColumn();
+                ImGui.PushTextWrapPos(0f);
+                ImGui.TextUnformatted(check.Status == OffsetCheckStatus.NotChecked ? $"not checked: {check.Detail}" : check.Detail);
+                ImGui.PopTextWrapPos();
+                ImGui.PopStyleColor();
+            }
+
+            ImGui.EndTable();
         }
 
         private static void DrawBucket(string title, Vector4 color, Eng.ProbeVerdict verdict, bool showDetail, bool defaultOpen)
@@ -416,8 +478,14 @@ namespace GameHelper.Ui
                     MaxHealth = expectedMaxHealth,
                     MaxMana = expectedMaxMana,
                     MaxEnergyShield = expectedMaxEnergyShield,
+                    CurrentXp = unchecked((uint)expectedXp),
                 });
-                sb.AppendLine($"InGame={sweep.InGame} Intact={sweep.Intact} Degraded={sweep.Degraded} Unverifiable={sweep.Unverifiable} NoRoot={sweep.NoRoot}");
+                sb.AppendLine($"InGame={sweep.InGame} Intact={sweep.Intact} PartlyChecked={sweep.PartlyChecked} Degraded={sweep.Degraded} Unverifiable={sweep.Unverifiable} NoRoot={sweep.NoRoot}");
+                foreach (var (group, check) in sweep.CrossChecks)
+                {
+                    sb.AppendLine($"Check [{check.Status}] {group} | {check.Name} | {check.Detail}");
+                }
+
                 foreach (var probe in sweep.Probes)
                 {
                     sb.AppendLine();
@@ -1534,6 +1602,7 @@ namespace GameHelper.Ui
                     MaxHealth = expectedMaxHealth,
                     MaxMana = expectedMaxMana,
                     MaxEnergyShield = expectedMaxEnergyShield,
+                    CurrentXp = unchecked((uint)expectedXp),
                 });
             }
             catch (Exception ex)
@@ -1611,6 +1680,7 @@ namespace GameHelper.Ui
         private static Vector4 VerdictColor(Eng.ProbeVerdict v) => v switch
         {
             Eng.ProbeVerdict.Intact => Green,
+            Eng.ProbeVerdict.PartlyChecked => Blue,
             Eng.ProbeVerdict.Degraded => Red,
             Eng.ProbeVerdict.Unverifiable => Yellow,
             _ => Grey,
@@ -1619,6 +1689,7 @@ namespace GameHelper.Ui
         private static string VerdictWord(Eng.ProbeVerdict v) => v switch
         {
             Eng.ProbeVerdict.Intact => "Intact",
+            Eng.ProbeVerdict.PartlyChecked => "Partly checked",
             Eng.ProbeVerdict.Degraded => "Degraded",
             Eng.ProbeVerdict.Unverifiable => "Unverifiable",
             _ => "No root",

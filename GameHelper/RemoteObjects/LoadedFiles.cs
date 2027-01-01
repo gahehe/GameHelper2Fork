@@ -76,6 +76,21 @@ namespace GameHelper.RemoteObjects
         }
 
         /// <summary>
+        ///     Gets the records of some loaded files, spread over all of them.
+        /// </summary>
+        /// <param name="count">most records to return.</param>
+        /// <returns>addresses of the records.</returns>
+        internal List<IntPtr> SampleRecords(int count)
+        {
+            var reader = Core.Process.Handle;
+            var records = this.Address == IntPtr.Zero ? [] : this.GetAllPointers()
+                .SelectMany(root => reader.ReadStdBucket<FilesPointerStructure>(root.LoadedFiles))
+                .Select(node => node.FilesPointer).Where(SafeMemoryHandle.IsValidAddress).ToList();
+            var step = Math.Max(1, records.Count / count);
+            return records.Where((_, i) => i % step == 0).ToList();
+        }
+
+        /// <summary>
         ///     Converts the <see cref="LoadedFiles" /> class data to ImGui.
         /// </summary>
         internal override void ToImGui()

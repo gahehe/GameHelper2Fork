@@ -35,10 +35,13 @@
         private const int ChannelDots = 2;
         private const int ChannelLabels = 3;
 
-        // GameUi > world map > map window > content > enemy army grid.
-        private static readonly int[] MissionEnemyGridPath = [23, 20, 1, 25];
+        // Map window > content > enemy army grid.
+        private static readonly int[] MissionEnemyGridPath = [1, 25];
 
-        // Pointer in GameUi to the Conqueror army panel. Its child index changes between sessions.
+        // Pointers in GameUi to the world map and the Conqueror army panel, and in the world map to its
+        // map window. Their child indexes change while the game runs.
+        private const int WorldMapOffset = 0x7C8;
+        private const int MapWindowOffset = 0x520;
         private const int TroopSetupPanelOffset = 0xA10;
 
         private string SettingPathname => Path.Join(DllDirectory, "config", "settings.txt");
@@ -371,6 +374,13 @@
                 ImGui.TreePop();
             }
             #endregion
+        }
+
+        public override IEnumerable<OffsetCheck> CheckOffsets()
+        {
+            yield return OffsetProbe.Window("World map window", WorldMapOffset, new WindowShape(18, new Vector2(3008f, 1600f), false, 0, 5));
+            yield return OffsetProbe.Window("Conqueror army window", TroopSetupPanelOffset, new WindowShape(1, new Vector2(1395f, 640f)));
+            yield return new OffsetCheck("Ritual prediction", OffsetCheckStatus.NotChecked, "outdated since 1.0, needs the ritual line on the Atlas to measure");
         }
 
         public override void DrawUI()
@@ -1327,7 +1337,14 @@
         /// </summary>
         private static bool IsMissionWindowOpen()
         {
-            var address = Core.States.InGameStateObject.GameUi.Address;
+            var worldMap = Read<IntPtr>(Core.States.InGameStateObject.GameUi.Address + WorldMapOffset);
+            if (!IsShown(worldMap))
+                return false;
+
+            var address = Read<IntPtr>(worldMap + MapWindowOffset);
+            if (!IsShown(address))
+                return false;
+
             foreach (var index in MissionEnemyGridPath)
             {
                 address = Read<UiElement>(address).GetChildAddress(index);

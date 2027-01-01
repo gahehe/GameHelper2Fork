@@ -57,6 +57,9 @@ namespace GameHelper.Plugin
         public abstract void SaveSettings();
 
         /// <inheritdoc />
+        public virtual IEnumerable<OffsetCheck> CheckOffsets() => [];
+
+        /// <inheritdoc />
         public void SetPluginDllLocation(string dllLocation)
         {
             this.DllDirectory = dllLocation;

@@ -223,6 +223,30 @@ namespace LootValue
         }
 
         /// <inheritdoc/>
+        public override IEnumerable<OffsetCheck> CheckOffsets()
+        {
+            yield return OffsetProbe.UiText("UI text", UiElementTextOffset);
+
+            const string exchange = "Currency Exchange list";
+            var root = this.EnsureReflection()
+                ? this.ResolveUiPath(Core.States.InGameStateObject.GameUi.CurrencyExchangePanel.Address, CurrencyExchangeRootPath)
+                : IntPtr.Zero;
+            var categories = this.TryGetChildren(root, requireVisible: false, out var lists) && lists.Length > 1 &&
+                             this.TryGetChildren(lists[1], requireVisible: false, out var found) ? found.Length : 0;
+            yield return categories >= 5
+                ? new OffsetCheck(exchange, OffsetCheckStatus.Ok, $"{categories} categories")
+                : new OffsetCheck(exchange, OffsetCheckStatus.Broken, $"no item categories at [{string.Join("][", CurrencyExchangeRootPath)}] inside the window");
+
+            const string slots = "Items in stash and inventory";
+            var reports = new[] { this.leftSlotReport, this.rightSlotReport }.Where(r => r.PanelAddress != IntPtr.Zero).ToList();
+            yield return reports.Count == 0
+                ? new OffsetCheck(slots, OffsetCheckStatus.NotChecked, "turn on stash or inventory values and run the sweep with the window open")
+                : reports.Any(r => r.ValidItems > 0)
+                    ? new OffsetCheck(slots, OffsetCheckStatus.Ok, $"+0x{UiElementItemAddressOffset:X}, {reports.Sum(r => r.ValidItems)} items")
+                    : new OffsetCheck(slots, OffsetCheckStatus.Broken, $"+0x{UiElementItemAddressOffset:X} gives no item, or the open window is empty");
+        }
+
+        /// <inheritdoc/>
         public override void DrawSettings()
         {
             this.settingsDrawnUtc = DateTime.UtcNow;

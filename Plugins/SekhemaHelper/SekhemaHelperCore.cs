@@ -5,6 +5,7 @@
 namespace SekhemaHelper
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using System.Numerics;
     using GameHelper;
@@ -161,6 +162,18 @@ namespace SekhemaHelper
             {
                 this.SaveSettings();
             }
+        }
+
+        /// <inheritdoc/>
+        public override IEnumerable<OffsetCheck> CheckOffsets()
+        {
+            yield return OffsetProbe.Window("Honour and water display", SekhemaFloorRead.HudPointer, new WindowShape(8, new Vector2(720f, 160f)));
+            var panel = Core.States.InGameStateObject.GameUi.SekhemasTrialMapPanel;
+            yield return panel.Address == IntPtr.Zero || !panel.IsVisible
+                ? new OffsetCheck("Trial floor", OffsetCheckStatus.NotChecked, "run the sweep with the trial map open")
+                : this.drawnFloor != null
+                    ? new OffsetCheck("Trial floor", OffsetCheckStatus.Ok, $"{this.drawnFloor.Layers.Count} columns of rooms")
+                    : new OffsetCheck("Trial floor", OffsetCheckStatus.Broken, "the trial map is open but its rooms cannot be read");
         }
 
         /// <inheritdoc/>

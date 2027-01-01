@@ -21,6 +21,7 @@ namespace ChaosTrialHelper
     public sealed class ChaosTrialHelperCore : PCore<ChaosTrialHelperSettings>
     {
         private const string TrialArea = "G3_10";
+        private const int UiTextOffset = 0x358;
         private const int ReadIntervalMs = 250;
         private const int OfferReadIntervalMs = 50;
 
@@ -124,6 +125,18 @@ namespace ChaosTrialHelper
                 this.nextReadMs = 0;
                 this.SaveSettings();
             }
+        }
+
+        /// <inheritdoc/>
+        public override IEnumerable<OffsetCheck> CheckOffsets()
+        {
+            // The round number is written with this tag in every language.
+            const string name = "Trialmaster's offer";
+            yield return this.offer != null
+                ? new OffsetCheck(name, OffsetCheckStatus.Ok, $"{this.offer.Choices.Length} choices, {this.offer.Held.Length} held")
+                : this.isInTrial && OffsetProbe.IsTextVisible(UiTextOffset, text => text.Contains("<ultimatumnumber>{", StringComparison.Ordinal) && text.Contains('/'))
+                    ? new OffsetCheck(name, OffsetCheckStatus.Broken, "an offer is on screen but cannot be read")
+                    : new OffsetCheck(name, OffsetCheckStatus.NotChecked, "run the sweep while the Trialmaster offers modifiers");
         }
 
         /// <inheritdoc/>

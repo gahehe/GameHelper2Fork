@@ -67,5 +67,11 @@ namespace GameHelper.Plugin
         ///     in OnEnable function.
         /// </summary>
         public void SaveSettings();
+
+        /// <summary>
+        ///     Checks the memory offsets that the plugin keeps itself, for the OffsetHelper window.
+        ///     Called on the render thread while in game, only for enabled plugins.
+        /// </summary>
+        public IEnumerable<OffsetCheck> CheckOffsets();
     }
 }

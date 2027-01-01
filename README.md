@@ -151,6 +151,7 @@ GameHelper\bin\Release\net10.0-windows\win-x64\
 2. Keep exactly one `sealed` class that derives from `PCore<TSettings>`.
 3. Implement `OnEnable`, `OnDisable`, `DrawSettings`, `DrawUI` and `SaveSettings`. `DrawUI` runs every frame, so keep it fast.
 4. Read game data through `Core`, for example `Core.States` and `Core.Process`.
+   If the plugin has memory offsets of its own, override `CheckOffsets()` so OffsetHelper can test them. `OffsetProbe` has ready checks for windows and UI text.
 5. Add the project to `GameOverlay.sln` and build the solution.
 
 Debug builds have a **Reload Plugin** section in **General** that unloads and loads a single plugin while the overlay runs. To find the data you need, use **Data Visualization** and **Game UiExplorer** in **General > Misc Tools**.
@@ -163,8 +164,11 @@ To add a plugin from another repository, clone it into `Plugins/`. `pull-externa
 
 ### After a game patch
 
-1. Start the overlay with the game running and open **General > Misc Tools > OffsetHelper**. It shows which patterns and offsets no longer match.
+1. Start the overlay with the game running and open **General > Misc Tools > OffsetHelper**. Run a sweep and read it from the top:
+   - **Cross-checks** compare values that have to agree, for the core and for each enabled plugin. A broken one often names the new position. "Not checked" says what to open or do before the next sweep.
+   - **Partly checked** structures have correct pointers, and list the values that nothing verified.
 2. Fix patterns in `GameOffsets/StaticOffsetsPatterns.cs` and field offsets in `GameOffsets/Objects/`. Some plugins, such as Atlas2, keep offsets of their own.
+   When "Stat ids" is broken, write `GameHelper/RemoteEnums/GameStats.cs` again from the game's `Stats.dat`.
 3. Rebuild and check the result in game.
 
 Set the environment variable `GH_OFFSET_DUMP` to a file path to write the OffsetHelper results to that file.

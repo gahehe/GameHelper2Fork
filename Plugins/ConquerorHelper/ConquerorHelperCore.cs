@@ -5,8 +5,10 @@
 namespace ConquerorHelper
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Numerics;
     using System.Runtime.InteropServices;
     using System.Threading;
     using System.Threading.Tasks;
@@ -118,6 +120,26 @@ namespace ConquerorHelper
                 DrawStacks(this.PluginText.T("live.enemy", "Enemy") + (enemy == null ? string.Empty : ": " + enemy.Mission), enemy?.Slots ?? []);
                 ImGui.Text(this.PluginText.F("live.outlines", "Battlefield outlines: {0}", this.snapshot.Outlines.Length));
             }
+        }
+
+        /// <inheritdoc/>
+        public override IEnumerable<OffsetCheck> CheckOffsets()
+        {
+            yield return OffsetProbe.Window("World map window", ConquerorReader.WorldMap, new WindowShape(18, new Vector2(3008f, 1600f), false, 0, 5));
+            yield return OffsetProbe.Window("Army window", ConquerorReader.ArmyPanel, new WindowShape(1, new Vector2(1395f, 640f)));
+            yield return OffsetProbe.Window("Battlefield window", ConquerorReader.BattlefieldPanel, new WindowShape(9, new Vector2(2560f, 1600f)));
+            yield return this.snapshot.Status switch
+            {
+                ReadStatus.Ok => new OffsetCheck("Army and reserves", OffsetCheckStatus.Ok, $"{this.snapshot.Reserve.Length} reserve stacks"),
+                ReadStatus.OffsetsChanged => new OffsetCheck("Army and reserves", OffsetCheckStatus.Broken, "the army was found but cannot be read"),
+                _ => new OffsetCheck("Army and reserves", OffsetCheckStatus.NotChecked, "open your Bastion once"),
+            };
+            yield return this.reader?.LoadedOffers switch
+            {
+                null or -1 => new OffsetCheck("Recruit offers", OffsetCheckStatus.NotChecked, "open the missions map once"),
+                0 => new OffsetCheck("Recruit offers", OffsetCheckStatus.Broken, "no offer could be read from ConquerorsRecruits.dat"),
+                var count => new OffsetCheck("Recruit offers", OffsetCheckStatus.Ok, $"{count} offers"),
+            };
         }
 
         /// <inheritdoc/>

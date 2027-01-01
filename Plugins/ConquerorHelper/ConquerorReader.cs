@@ -128,9 +128,9 @@ namespace ConquerorHelper
         private const int EntityRefreshMs = 1000;
 
         // Pointers in GameUi. The child indexes of these panels change between sessions.
-        private const int BattlefieldPanel = 0xA00;
-        private const int ArmyPanel = 0xA10;
-        private const int WorldMap = 0x7C8;
+        public const int BattlefieldPanel = 0xA00;
+        public const int ArmyPanel = 0xA10;
+        public const int WorldMap = 0x7C8;
 
         // Pointers in the world map, whose children are reordered each time one of them is shown.
         private const int MapLayers = 0x478;
@@ -177,6 +177,9 @@ namespace ConquerorHelper
         }
 
         public uint Pid => this.memory.Pid;
+
+        /// <summary>Gets the number of recruit offers read from the game's table, or -1 when nothing needed them yet.</summary>
+        public int LoadedOffers => this.nextOfferSearch == 0 ? -1 : this.offersByPin.Count;
 
         /// <summary>Gets the memory access, also used by the overlay for the camera.</summary>
         public ConquerorMemory Memory => this.memory;

@@ -9,6 +9,7 @@ namespace GameHelper.Ui
     using System.Linq;
     using System.Reflection;
     using System.Runtime.InteropServices;
+    using GameHelper.Plugin;
     using GameHelper.RemoteObjects.States.InGameStateObjects;
     using GameHelper.Utils;
     using GameOffsets.Natives;
@@ -143,6 +144,9 @@ namespace GameHelper.Ui
             /// <summary>All anchor checks passed on the sampled roots.</summary>
             Intact,
 
+            /// <summary>The anchors passed, but some values could not be verified by anything.</summary>
+            PartlyChecked,
+
             /// <summary>An anchor check failed structurally (across roots).</summary>
             Degraded,
 
@@ -170,6 +174,8 @@ namespace GameHelper.Ui
             }
 
             result.InGame = true;
+            var (crossChecks, crossChecked) = OffsetCrossChecks.Run(hints?.CurrentXp ?? 0);
+            result.CrossChecks.AddRange(crossChecks);
 
             var componentRoots = new Dictionary<string, List<Root>>(StringComparer.Ordinal);
             var entityRoots = new List<Root>();
@@ -241,6 +247,11 @@ namespace GameHelper.Ui
             result.Probes.Add(VerifyProbe("InGameStateOffset", typeof(InGameStateOffset), RootOne(state.Address), string.Empty, false, hints));
             result.Probes.Add(VerifyProbe("AreaInstanceOffsets", typeof(AreaInstanceOffsets), RootOne(area.Address), string.Empty, false, hints));
             result.Probes.Add(VerifyProbe("UiElementBaseOffset", typeof(UiElementBaseOffset), GatherUiRoots(), "Self", false, hints));
+
+            foreach (var probe in result.Probes)
+            {
+                ApplyUnverifiedFields(probe, crossChecked);
+            }
 
             result.Recount();
             return result;
@@ -506,6 +517,52 @@ namespace GameHelper.Ui
             return roots;
         }
 
+        /// <summary>
+        ///     Turns "intact" into "partly checked" when a structure has values that neither an anchor nor a
+        ///     cross-check verified, and into "degraded" when a cross-check found one broken.
+        /// </summary>
+        private static void ApplyUnverifiedFields(ProbeResult probe, Dictionary<string, OffsetCheckStatus> crossChecked)
+        {
+            if (probe.Verdict != ProbeVerdict.Intact)
+            {
+                return;
+            }
+
+            if (probe.Unmapped || probe.StructType == null)
+            {
+                probe.Verdict = ProbeVerdict.PartlyChecked;
+                return;
+            }
+
+            OffsetCheckStatus? CrossCheck(string field) =>
+                crossChecked.TryGetValue($"{probe.StructType.Name}.{field}", out var status) ? status : null;
+
+            var fields = probe.Roots.Where(r => r.ReadOk).SelectMany(r => r.Fields).GroupBy(f => f.Name).ToList();
+            var broken = fields.Where(f => CrossCheck(f.Key) == OffsetCheckStatus.Broken).Select(f => f.Key).ToList();
+            var unverified = fields
+                .Where(f => f.Any(x => x.Status == FieldStatus.Weak) && f.All(x => x.Status != FieldStatus.Pass) && CrossCheck(f.Key) != OffsetCheckStatus.Ok)
+                .Select(f => f.Key).ToList();
+            if (broken.Count > 0)
+            {
+                probe.Verdict = ProbeVerdict.Degraded;
+                probe.Detail = $"cross-check failed: {string.Join(", ", broken)}";
+            }
+            else if (unverified.Count > 0)
+            {
+                probe.Verdict = ProbeVerdict.PartlyChecked;
+                probe.Detail = $"not verified: {string.Join(", ", unverified)}";
+            }
+
+            foreach (var root in probe.Roots.Where(r => r.Verdict == ProbeVerdict.Intact))
+            {
+                root.Verdict = probe.Verdict;
+            }
+        }
+
+        /// <summary>The hints are values of the user's own character, so they say nothing about other entities.</summary>
+        private static OffsetRecoveryHints? HintsFor(Root root, OffsetRecoveryHints? hints) =>
+            root.Owner == Core.States.InGameStateObject.CurrentAreaInstance.Player.Address ? hints : null;
+
         private static ProbeResult VerifyProbe(
             string displayName,
             Type? structType,
@@ -536,7 +593,7 @@ namespace GameHelper.Ui
             var take = Math.Min(roots.Count, MaxRootsPerType);
             for (var i = 0; i < take; i++)
             {
-                res.Roots.Add(VerifyRoot(probeType, roots[i].Label, roots[i].Address, roots[i].Owner, ownerAnchorField, hints));
+                res.Roots.Add(VerifyRoot(probeType, roots[i].Label, roots[i].Address, roots[i].Owner, ownerAnchorField, HintsFor(roots[i], hints)));
             }
 
             res.SampleLabel = roots[0].Label;
@@ -579,7 +636,7 @@ namespace GameHelper.Ui
                 foreach (var root in readable)
                 {
                     var f = root.Fields.FirstOrDefault(x => x.Name == name && x.Offset == offset);
-                    if (f == null)
+                    if (f == null || (f.Kind == FieldKind.Vital && f.Status == FieldStatus.Weak))
                     {
                         continue;
                     }
@@ -835,7 +892,7 @@ namespace GameHelper.Ui
             {
                 var rows = new List<FieldRow>();
                 EvaluateFieldAt(field, bytes, candidateOffset - scanStart, root.Owner.ToInt64(),
-                    ownerAnchorField, rows, hints);
+                    ownerAnchorField, rows, HintsFor(root, hints));
                 var anchors = rows.Where(IsRecoveryAnchor).ToList();
                 if (anchors.Count == 0)
                 {
@@ -888,7 +945,7 @@ namespace GameHelper.Ui
 
             if (fieldType == typeof(VitalStruct))
             {
-                rows.Add(VitalRow(field.Name, bytes, offset, hints));
+                rows.Add(VitalRow(field.Name, bytes, offset, owner, hints));
             }
             else if (fieldType == typeof(StdVector))
             {
@@ -1040,7 +1097,7 @@ namespace GameHelper.Ui
 
                 if (ft == typeof(VitalStruct))
                 {
-                    rows.Add(VitalRow(name, buf, abs, hints));
+                    rows.Add(VitalRow(name, buf, abs, owner, hints));
                 }
                 else if (ft == typeof(StdVector))
                 {
@@ -1052,7 +1109,7 @@ namespace GameHelper.Ui
                 }
                 else if (StringStructNames.Contains(ft.Name))
                 {
-                    rows.Add(new FieldRow(abs, name, FieldKind.String, "std::string blob", isPad ? FieldStatus.Skip : FieldStatus.Weak, "not an anchor"));
+                    rows.Add(StringRow(name, buf, abs, ft, isPad));
                 }
                 else if (ft == typeof(IntPtr) || ft == typeof(UIntPtr))
                 {
@@ -1073,9 +1130,28 @@ namespace GameHelper.Ui
             }
         }
 
-        private static FieldRow VitalRow(string name, byte[] buf, int abs, OffsetRecoveryHints? hints)
+        /// <summary>A readable text proves the offset. An empty or odd one proves nothing, because texts can be empty.</summary>
+        private static FieldRow StringRow(string name, byte[] buf, int abs, Type type, bool isPad)
         {
-            var vtable = BitConverter.ToInt64(buf, abs);
+            var text = string.Empty;
+            if (type == typeof(StdWString))
+            {
+                var value = MemoryMarshal.Read<StdWString>(buf.AsSpan(abs));
+                var isInline = value.Capacity < 8;
+                if (value.Length is > 1 and <= 256 && value.Capacity >= value.Length && value.Capacity < 1024 &&
+                    (isInline || TestRead(value.Buffer.ToInt64())))
+                {
+                    text = Core.Process.Handle.ReadStdWString(value);
+                }
+            }
+
+            return text.Length > 1 && !text.Any(char.IsControl)
+                ? new FieldRow(abs, name, FieldKind.String, text, FieldStatus.Pass, "readable text")
+                : new FieldRow(abs, name, FieldKind.String, "std::string blob", isPad ? FieldStatus.Skip : FieldStatus.Weak, "not an anchor");
+        }
+
+        private static FieldRow VitalRow(string name, byte[] buf, int abs, long owner, OffsetRecoveryHints? hints)
+        {
             var lifeComponent = BitConverter.ToInt64(buf, abs + 0x08);
             var reservedFlat = BitConverter.ToInt32(buf, abs + 0x10);
             var reservedPercent = BitConverter.ToInt32(buf, abs + 0x14);
@@ -1083,7 +1159,8 @@ namespace GameHelper.Ui
             var total = BitConverter.ToInt32(buf, abs + 0x2C);
             var current = BitConverter.ToInt32(buf, abs + 0x30);
             var expected = hints?.ExpectedVitalTotal(name) ?? 0;
-            var shapeOk = InModule(vtable) && IsValidPtr(lifeComponent) && TestRead(lifeComponent) &&
+            var shapeOk = IsValidPtr(lifeComponent) &&
+                          Core.Process.Handle.TryReadMemory<ComponentHeader>(new IntPtr(lifeComponent), out var header) && header.EntityPtr.ToInt64() == owner &&
                           reservedFlat >= 0 && reservedFlat <= 10_000_000 &&
                           reservedPercent is >= 0 and <= 10_000 &&
                           float.IsFinite(regeneration) && Math.Abs(regeneration) < 10_000_000f &&
@@ -1565,6 +1642,8 @@ namespace GameHelper.Ui
 
         public int MaxEnergyShield { get; set; }
 
+        public uint CurrentXp { get; set; }
+
         public int ExpectedVitalTotal(string fieldName)
         {
             var leaf = fieldName[(fieldName.LastIndexOf('.') + 1)..];
@@ -1635,7 +1714,12 @@ namespace GameHelper.Ui
 
         public List<ProbeResult> Probes { get; } = new();
 
+        /// <summary>Comparisons between places that have to agree, for the core and the plugins.</summary>
+        public List<GroupedOffsetCheck> CrossChecks { get; } = new();
+
         public int Intact { get; private set; }
+
+        public int PartlyChecked { get; private set; }
 
         public int Degraded { get; private set; }
 
@@ -1646,12 +1730,13 @@ namespace GameHelper.Ui
         /// <summary>Recomputes the summary counts from <see cref="Probes" />.</summary>
         public void Recount()
         {
-            this.Intact = this.Degraded = this.Unverifiable = this.NoRoot = 0;
+            this.Intact = this.PartlyChecked = this.Degraded = this.Unverifiable = this.NoRoot = 0;
             foreach (var p in this.Probes)
             {
                 switch (p.Verdict)
                 {
                     case OffsetHelperEngine.ProbeVerdict.Intact: this.Intact++; break;
+                    case OffsetHelperEngine.ProbeVerdict.PartlyChecked: this.PartlyChecked++; break;
                     case OffsetHelperEngine.ProbeVerdict.Degraded: this.Degraded++; break;
                     case OffsetHelperEngine.ProbeVerdict.Unverifiable: this.Unverifiable++; break;
                     case OffsetHelperEngine.ProbeVerdict.NoRoot: this.NoRoot++; break;
