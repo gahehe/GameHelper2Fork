@@ -7,6 +7,7 @@ namespace LootValue
     using System.Collections.Concurrent;
     using System.Numerics;
     using GameHelper;
+    using GameHelper.Plugin;
     using GameHelper.RemoteObjects.Components;
     using GameHelper.RemoteObjects.States.InGameStateObjects;
     using GameOffsets.Objects.UiElement;
@@ -72,6 +73,30 @@ namespace LootValue
             }
 
             this.DrawMapLabels(area, settings);
+        }
+
+        /// <summary>Prices the inscribed reward of a remnant, or the best one it offers when nothing is inscribed yet.</summary>
+        public RewardPrice? PriceOf(Entity remnant)
+        {
+            var chaosPerExalted = PoeNinjaPriceFetcher.GetChaosPerExalted();
+            if (chaosPerExalted <= 0 || !remnant.TryGetComponent<StateMachine>(out var machine, shouldCache: false))
+            {
+                return null;
+            }
+
+            RewardPrice? Price(RunestoneCatalog.Offer offer, bool isChosen) => PriceChaos(offer.Name, offer.Count) is var chaos && chaos > 0
+                ? new RewardPrice(offer.Name, offer.Count, chaos / chaosPerExalted, isChosen)
+                : null;
+
+            if (machine.TryReadRuneRecipe(out var recipe))
+            {
+                return this.catalog.OfferOf(recipe) is { } chosen ? Price(chosen, true) : null;
+            }
+
+            return TryReadSight(remnant, out var sight)
+                ? this.catalog.Offers(sight.AnchorIndex, sight.AnchorPos, sight.Holes, sight.IsUnique, Core.States.InGameStateObject.CurrentAreaInstance.CurrentAreaLevel)
+                    .Select(offer => Price(offer, false)).Where(price => price != null).MaxBy(price => price!.Exalted)
+                : null;
         }
 
         private void ScheduleSleepScan(AreaInstance area)

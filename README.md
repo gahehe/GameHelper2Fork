@@ -70,6 +70,7 @@ The settings window has two core pages, **General** and **Plugins**, and one pag
 
 | Plugin | What it does |
 | --- | --- |
+| **ExpeditionHelper** | Press a key (F8 by default) near an expedition to calculate the best places for its explosives. Marks the numbered spots, blast circles and fuses on the ground and on the large map. Uses the explosives, blast radius and fuse length of the current map, and leads the fuses around walls like the game does. Goes for the best total, chests first or monsters first. Runeshapes count with the price of the reward you inscribed, which needs LootValue. |
 | **HealthBars** | Draws health and energy shield bars for monsters and players, with optional culling range. Highlights rare and unique monsters with dangerous modifiers, and you choose which ones. Turn off the game's own health bars for the best result. |
 | **PlayerBuffBar** | Shows your buffs, charges, rage and totems in up to four buff bars, with durations and stacks. |
 | **AutoHotKeyTrigger** | Presses a key when your conditions are met, such as low life or a missing buff. Can also disconnect you at low life, which is off by default. Does not work with a controller. |

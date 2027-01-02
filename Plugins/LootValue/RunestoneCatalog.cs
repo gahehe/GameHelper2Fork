@@ -82,6 +82,18 @@ namespace LootValue
             return result;
         }
 
+        /// <summary>Gets the reward of a recipe, or null when it has none with a name.</summary>
+        public Offer? OfferOf(string recipeId)
+        {
+            var result = new List<Offer>();
+            if (this.recipes.Find(rec => rec.Id == recipeId) is { } recipe)
+            {
+                Add(result, recipe);
+            }
+
+            return result.Count > 0 ? result[0] : null;
+        }
+
         private static void Add(List<Offer> result, Recipe rec)
         {
             var name = rec.Reward?.Name;
@@ -196,6 +208,9 @@ namespace LootValue
 
         private sealed class Recipe
         {
+            [JsonProperty("id")]
+            public string? Id { get; set; }
+
             [JsonProperty("size")]
             public int Size { get; set; }
 

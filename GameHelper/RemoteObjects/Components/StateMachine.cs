@@ -70,6 +70,7 @@
         private const int StationAnchorHolder = 0x30;    // station + 0x30 : holder; +0x28 -> table StdVector
         private const int StationSocketCount = 0x38;     // station + 0x38 : int socket/hole count
         private const int StationAnchorPos = 0x3C;       // station + 0x3C : int anchor hole index
+        private const int StationRecipeRef = 0x60;       // station + 0x60 : Expedition2Recipes row, 0 until the player inscribed one
 
         // The Expedition2Runes row width changes between patches (0x68 in 0.5, 0x7C in 1.0), so it is
         // derived from the table span over the fixed row count instead of hardcoded (POE2Radar v0.20.2).
@@ -173,6 +174,25 @@
 
             info = new RuneStationRead { HoleCount = holes, AnchorIndex = idx, AnchorPosition = pos, IsUnique = false };
             return true;
+        }
+
+        /// <summary>
+        ///     Reads which recipe the player inscribed at the RuneStation that listens on this component.
+        /// </summary>
+        /// <param name="recipe">Id column of Expedition2Recipes.dat, for example "3SlotExaltedOrb2".</param>
+        /// <returns>True when a recipe was inscribed.</returns>
+        public bool TryReadRuneRecipe(out string recipe)
+        {
+            recipe = string.Empty;
+            var reader = Core.Process.Handle;
+            if (this.TryResolveRuneStation(out var station) &&
+                reader.TryReadMemory<IntPtr>(station + StationRecipeRef, out var row) && row != IntPtr.Zero &&
+                reader.TryReadMemory<IntPtr>(row, out var id) && id != IntPtr.Zero)
+            {
+                recipe = reader.ReadUnicodeString(id);
+            }
+
+            return recipe.Length > 0;
         }
 
         private bool TryResolveRuneStation(out IntPtr station)

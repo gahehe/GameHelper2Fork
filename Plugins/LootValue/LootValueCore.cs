@@ -129,6 +129,7 @@ namespace LootValue
 
             PoeNinjaPriceFetcher.Configure(this.Settings.PriceSource, this.ResolveLeague(), this.Settings.RefreshIntervalMin);
             PoeNinjaPriceFetcher.Initialize(this.DllDirectory);
+            RewardPrices.ProvideRuneshapes(this.runestones.PriceOf);
         }
 
         private bool TryMigrateLeagueDefault()
@@ -181,6 +182,7 @@ namespace LootValue
         /// <inheritdoc/>
         public override void OnDisable()
         {
+            RewardPrices.ProvideRuneshapes(null);
             this.cachedLabels.Clear();
             this.cachedTagChips.Clear();
             this.trackWorld.Clear();
