@@ -6,6 +6,18 @@ Release names have two parts: `1.0-v1.0.12` is release `v1.0.12` for Path of Exi
 
 ## Path of Exile 2 1.0
 
+### [1.0-v1.0.17] - 2027-01-02
+
+**Added**
+
+- **ExpeditionHelper**, a new plugin that calculates the best places for the explosives of an expedition:
+  - Press F8 near an expedition. The key can be changed in the plugin's settings.
+  - Numbered spots, blast circles and fuses are drawn on the ground and on the large map. The next spot is green and moves on with each explosive you place.
+  - The route stays until you press the key again, set off the explosives or leave the area. With some explosives placed, it goes on from the last one.
+  - Fuses are led around walls like in the game. The number of explosives comes from the game. Bonuses to blast radius and fuse length are read from the current map, but were not tested with such a map yet.
+  - Runeshapes count with the price of the reward you inscribed, or of the best one they offer. This needs LootValue.
+  - Choose between the best total, chests first and monsters first, and change what each kind of marker is worth. The default values come from one recorded expedition.
+
 ### [1.0-v1.0.16] - 2027-01-01
 
 **Fixed**
@@ -206,6 +218,7 @@ This release and older ones have to be installed by hand.
 ### [0.5.5-v1.0.1] - 2026-10-09
 
 **Changed**
+[1.0-v1.0.17]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.17
 [1.0-v1.0.15]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.15
 [1.0-v1.0.14]: https://github.com/gahehe/GameHelper2Fork/releases/tag/1.0-v1.0.14
 
